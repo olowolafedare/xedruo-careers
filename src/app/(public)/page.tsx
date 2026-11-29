@@ -488,7 +488,7 @@ export default function HomePage() {
                   width={1536}
                   height={1024}
                   sizes="(max-width: 1024px) 90vw, 480px"
-                  className="hero-cutout-mask relative h-auto w-full select-none mix-blend-multiply"
+                  className="relative h-auto w-full select-none"
                 />
               </div>
             </div>

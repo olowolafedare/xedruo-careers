@@ -354,50 +354,49 @@ export default async function JobsPage({
                 </Link>
               ) : null}
             </div>
-            <div className="mt-4 space-y-3.5">
+            <div className="mt-4 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
             {results.map((job) => (
               <Link
                 key={job.id}
                 href={`/jobs/${job.slug}`}
-                className="block rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:p-6"
+                className="flex h-full flex-col rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md sm:p-5"
               >
-                <div className="flex items-start gap-4">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#EAF1FF] text-lg font-extrabold text-[#1746D1]">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#EAF1FF] text-base font-extrabold text-[#1746D1]">
                     {job.company_name.charAt(0).toUpperCase()}
                   </span>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
-                      <div>
-                        <h2 className="text-lg font-bold text-[#0B1B3D]">
-                          {job.title}
-                        </h2>
-
-                        <p className="mt-1 text-sm font-medium text-[#64748B]">
-                          {job.company_name}
-                        </p>
-                      </div>
-
-                      <span className="w-fit rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1746D1]">
-                        {formatEmploymentType(job.employment_type)}
-                        {job.workplace_type
-                          ? ` · ${formatWorkplaceType(job.workplace_type)}`
-                          : ""}
-                      </span>
-                    </div>
-
-                    <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#475569]">
-                      {job.description}
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold uppercase tracking-wide text-[#94A3B8]">
+                      {job.company_name}
                     </p>
-
-                    <p className="mt-4 text-xs font-medium text-[#94A3B8]">
-                      {formatJobLocation(job)} · Posted{" "}
-                      {new Date(job.created_at).toLocaleDateString("en", {
-                        dateStyle: "medium",
-                      })}
+                    <p className="mt-0.5 truncate text-[11px] font-medium text-[#94A3B8]">
+                      {formatJobLocation(job)}
                     </p>
                   </div>
+
+                  <span className="ml-auto shrink-0 rounded-full border border-blue-100 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-[#1746D1]">
+                    {formatEmploymentType(job.employment_type)}
+                  </span>
                 </div>
+
+                <h2 className="mt-3.5 text-base font-bold leading-6 text-[#0B1B3D]">
+                  {job.title}
+                </h2>
+
+                <p className="mt-1.5 line-clamp-2 text-[13px] leading-6 text-[#475569]">
+                  {job.description}
+                </p>
+
+                <p className="mt-auto pt-3.5 text-[11px] font-medium text-[#94A3B8]">
+                  {job.workplace_type
+                    ? `${formatWorkplaceType(job.workplace_type)} · `
+                    : ""}
+                  Posted{" "}
+                  {new Date(job.created_at).toLocaleDateString("en", {
+                    dateStyle: "medium",
+                  })}
+                </p>
               </Link>
             ))}
             </div>
