@@ -15,7 +15,7 @@ import {
   jobSkills
 } from "@/src/lib/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
-import { v4 as uuidv4 } from "crypto";
+import { randomUUID } from "crypto";
 
 export abstract class BaseJobProvider implements JobProvider {
   abstract id: string;
@@ -39,7 +39,7 @@ export abstract class BaseJobProvider implements JobProvider {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 150);
-    return `${base || "job"}-${uuidv4().slice(0, 8)}`;
+    return `${base || "job"}-${randomUUID().slice(0, 8)}`;
   }
 
   protected async resolveLocationIds(mapped: MappedJobData): Promise<MappedJobData> {
@@ -138,13 +138,11 @@ export abstract class BaseJobProvider implements JobProvider {
           if (existingMapping.length > 0) {
             const mapping = existingMapping[0];
             if (mapping.hireuoJobId) {
+              const { industryIds: _, professionIds: __, skillIds: ___, ...jobData } = resolved;
               await db
                 .update(jobs)
                 .set({
-                  ...resolved,
-                  industryIds: undefined,
-                  professionIds: undefined,
-                  skillIds: undefined,
+                  ...jobData,
                   updatedAt: new Date(),
                   lastSyncedAt: new Date(),
                 })
@@ -154,17 +152,15 @@ export abstract class BaseJobProvider implements JobProvider {
               result.jobsUpdated++;
             }
           } else {
+            const { industryIds: _, professionIds: __, skillIds: ___, ...jobData } = resolved;
             const [newJob] = await db
               .insert(jobs)
               .values({
-                ...resolved,
+                ...jobData,
                 providerId: this.id,
                 externalJobId: providerJob.externalId,
                 status: "published",
                 publishedAt: new Date(),
-                industryIds: undefined,
-                professionIds: undefined,
-                skillIds: undefined,
               })
               .returning({ id: jobs.id });
 
