@@ -31,7 +31,7 @@ async function getLandingPages() {
   
   const pages: Array<{ url: string; lastModified: Date; changeFrequency: "daily" | "weekly" | "monthly"; priority: number }> = [];
   
-  // Home page
+
   pages.push({
     url: BASE_URL,
     lastModified: new Date(),
@@ -39,7 +39,7 @@ async function getLandingPages() {
     priority: 1.0,
   });
   
-  // Jobs index
+
   pages.push({
     url: `${BASE_URL}/jobs`,
     lastModified: new Date(),
@@ -47,7 +47,7 @@ async function getLandingPages() {
     priority: 0.9,
   });
   
-  // Remote jobs index
+
   pages.push({
     url: `${BASE_URL}/jobs/remote`,
     lastModified: new Date(),
@@ -55,7 +55,7 @@ async function getLandingPages() {
     priority: 0.8,
   });
   
-  // Countries with sufficient jobs
+
   const countryJobs = await db
     .select({
       country: countries,
@@ -79,7 +79,7 @@ async function getLandingPages() {
       priority: 0.8,
     });
     
-    // Remote for country
+
     pages.push({
       url: `${BASE_URL}/jobs/remote/${country.slug}`,
       lastModified: new Date(),
@@ -87,7 +87,7 @@ async function getLandingPages() {
       priority: 0.7,
     });
     
-    // States/cities with sufficient jobs
+  
     const cityJobs = await db
       .select({
         city: cities,
@@ -116,7 +116,7 @@ async function getLandingPages() {
     }
   }
   
-  // Industries with sufficient jobs
+
   const industryJobs = await db
     .select({
       industry: industries,
@@ -142,7 +142,7 @@ async function getLandingPages() {
     });
   }
   
-  // Professions with sufficient jobs
+
   const professionJobs = await db
     .select({
       profession: professions,
@@ -176,7 +176,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     getLandingPages(),
   ]);
   
-  // Individual job pages (limit to recent 5000 for performance)
+ 
   const db = getDb();
   const jobRows = await db
     .select({

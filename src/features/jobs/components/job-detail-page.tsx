@@ -53,7 +53,12 @@ export default async function JobDetailPage({
     applicationUrl: jobs.applicationUrl,
     remoteEligibleCountries: jobs.remoteEligibleCountries,
     company_name: companies.name,
-  }).from(jobs).innerJoin(companies, eq(jobs.companyId, companies.id)).where(and(
+    country_code: countries.code,
+    country_name: countries.name,
+  }).from(jobs)
+    .innerJoin(companies, eq(jobs.companyId, companies.id))
+    .leftJoin(countries, eq(jobs.countryId, countries.id))
+    .where(and(
     isId ? eq(jobs.id, slug) : eq(jobs.slug, slug),
     eq(jobs.status, "published"),
     gt(jobs.expiresAt, new Date()),
@@ -79,6 +84,7 @@ export default async function JobDetailPage({
   const canUseCandidateActions = !internal || candidateProfile?.onboardingCompleted;
 
   // Generate JobPosting structured data
+  const countryCode = job.country_code || "NG";
   const jobPostingSchema = generateJobPostingSchema({
     title: job.title,
     description: job.description,
@@ -88,7 +94,7 @@ export default async function JobDetailPage({
           type: "Place",
           address: {
             type: "PostalAddress",
-            addressCountry: "NG", // Default, should be resolved from countryId
+            addressCountry: countryCode,
           },
           jobLocationType: "TELECOMMUTE",
           applicantLocationRequirements: (job.remoteEligibleCountries || []).map(c => ({
@@ -100,7 +106,7 @@ export default async function JobDetailPage({
           type: "Place",
           address: {
             type: "PostalAddress",
-            addressCountry: "NG", // Should be resolved from countryId
+            addressCountry: countryCode,
           },
         },
     employmentType: job.employment_type,
