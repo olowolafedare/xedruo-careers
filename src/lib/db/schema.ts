@@ -203,6 +203,9 @@ export const jobs = pgTable(
     employmentType: employmentTypeEnum("employment_type").notNull(),
     workplaceType: workplaceTypeEnum("workplace_type").notNull(),
     location: text("location"),
+    countryId: uuid("country_id").references(() => countries.id, { onDelete: "set null" }),
+    stateId: uuid("state_id").references(() => states.id, { onDelete: "set null" }),
+    cityId: uuid("city_id").references(() => cities.id, { onDelete: "set null" }),
     salaryMin: integer("salary_min"),
     salaryMax: integer("salary_max"),
     salaryCurrency: text("salary_currency"),
@@ -212,6 +215,15 @@ export const jobs = pgTable(
     status: jobStatusEnum("status").notNull().default("draft"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
+    providerId: uuid("provider_id").references(() => jobProviders.id, { onDelete: "set null" }),
+    externalJobId: text("external_job_id"),
+    originalJobUrl: text("original_job_url"),
+    applicationUrl: text("application_url"),
+    originalPublishedAt: timestamp("original_published_at", { withTimezone: true }),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    remoteEligibleCountries: jsonb("remote_eligible_countries").$type<string[]>(),
+    metaTitle: text("meta_title"),
+    metaDescription: text("meta_description"),
     createdBy: uuid("created_by").notNull().references(() => accounts.id),
     updatedBy: uuid("updated_by").references(() => accounts.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -222,6 +234,11 @@ export const jobs = pgTable(
     index("hireuo_jobs_created_at_idx").on(table.createdAt),
     index("hireuo_jobs_deadline_idx").on(table.applicationDeadline),
     index("hireuo_jobs_expires_at_idx").on(table.expiresAt),
+    index("hireuo_jobs_country_idx").on(table.countryId),
+    index("hireuo_jobs_state_idx").on(table.stateId),
+    index("hireuo_jobs_city_idx").on(table.cityId),
+    index("hireuo_jobs_provider_idx").on(table.providerId),
+    index("hireuo_jobs_workplace_type_idx").on(table.workplaceType),
     check("hireuo_jobs_salary_min_nonnegative", sql`${table.salaryMin} IS NULL OR ${table.salaryMin} >= 0`),
     check("hireuo_jobs_salary_max_nonnegative", sql`${table.salaryMax} IS NULL OR ${table.salaryMax} >= 0`),
     check("hireuo_jobs_salary_range_valid", sql`${table.salaryMin} IS NULL OR ${table.salaryMax} IS NULL OR ${table.salaryMax} >= ${table.salaryMin}`),
@@ -601,6 +618,215 @@ export const jobCategoryAssignments = pgTable(
   (table) => [
     uniqueIndex("hireuo_job_category_assignments_job_category_uidx").on(table.jobId, table.categoryId),
     index("hireuo_job_category_assignments_category_idx").on(table.categoryId),
+  ],
+);
+
+// Countries
+export const countries = pgTable(
+  "hireuo_countries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    code: text("code").notNull().unique(), // ISO 3166-1 alpha-2
+    code3: text("code3").unique(), // ISO 3166-1 alpha-3
+    currencyCode: text("currency_code").notNull(), // ISO 4217
+    currencySymbol: text("currency_symbol").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    displayOrder: integer("display_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_countries_active_order_idx").on(table.isActive, table.displayOrder),
+  ],
+);
+
+// States/Provinces/Regions
+export const states = pgTable(
+  "hireuo_states",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    countryId: uuid("country_id").notNull().references(() => countries.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    code: text("code"), // ISO 3166-2 where applicable
+    isActive: boolean("is_active").notNull().default(true),
+    displayOrder: integer("display_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("hireuo_states_country_slug_uidx").on(table.countryId, table.slug),
+    index("hireuo_states_country_active_order_idx").on(table.countryId, table.isActive, table.displayOrder),
+  ],
+);
+
+// Cities
+export const cities = pgTable(
+  "hireuo_cities",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    stateId: uuid("state_id").references(() => states.id, { onDelete: "cascade" }),
+    countryId: uuid("country_id").notNull().references(() => countries.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    displayOrder: integer("display_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("hireuo_cities_state_slug_uidx").on(table.stateId, table.slug).where(sql`${table.stateId} IS NOT NULL`),
+    uniqueIndex("hireuo_cities_country_slug_uidx").on(table.countryId, table.slug).where(sql`${table.stateId} IS NULL`),
+    index("hireuo_cities_country_active_order_idx").on(table.countryId, table.isActive, table.displayOrder),
+    index("hireuo_cities_state_active_order_idx").on(table.stateId, table.isActive, table.displayOrder),
+  ],
+);
+
+// Industries
+export const industries = pgTable(
+  "hireuo_industries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull().unique(),
+    slug: text("slug").notNull().unique(),
+    description: text("description"),
+    isActive: boolean("is_active").notNull().default(true),
+    displayOrder: integer("display_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_industries_active_order_idx").on(table.isActive, table.displayOrder),
+  ],
+);
+
+// Professions (job titles/roles)
+export const professions = pgTable(
+  "hireuo_professions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    industryId: uuid("industry_id").references(() => industries.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    description: text("description"),
+    isActive: boolean("is_active").notNull().default(true),
+    displayOrder: integer("display_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_professions_industry_active_order_idx").on(table.industryId, table.isActive, table.displayOrder),
+    index("hireuo_professions_active_order_idx").on(table.isActive, table.displayOrder),
+  ],
+);
+
+// Skills
+export const skills = pgTable(
+  "hireuo_skills",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull().unique(),
+    slug: text("slug").notNull().unique(),
+    category: text("category"), // e.g., "programming", "design", "management"
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_skills_category_active_idx").on(table.category, table.isActive),
+  ],
+);
+
+// Job Providers (Jobberman, etc.)
+export const jobProviders = pgTable(
+  "hireuo_job_providers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull().unique(),
+    slug: text("slug").notNull().unique(),
+    baseUrl: text("base_url"),
+    apiEndpoint: text("api_endpoint"),
+    authConfig: jsonb("auth_config").$type<Record<string, unknown>>(),
+    isActive: boolean("is_active").notNull().default(true),
+    syncFrequencyHours: integer("sync_frequency_hours").notNull().default(24),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_job_providers_active_idx").on(table.isActive),
+  ],
+);
+
+// Job Provider Mappings (external job -> Hireuo job)
+export const jobProviderMappings = pgTable(
+  "hireuo_job_provider_mappings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    providerId: uuid("provider_id").notNull().references(() => jobProviders.id, { onDelete: "cascade" }),
+    externalJobId: text("external_job_id").notNull(),
+    externalJobUrl: text("external_job_url"),
+    applicationUrl: text("application_url"),
+    hireuoJobId: uuid("hireuo_job_id").references(() => jobs.id, { onDelete: "set null" }),
+    rawPayload: jsonb("raw_payload").$type<Record<string, unknown>>(),
+    syncStatus: text("sync_status").notNull().default("pending"), // pending, synced, failed, deleted
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("hireuo_job_provider_mappings_provider_external_uidx").on(table.providerId, table.externalJobId),
+    index("hireuo_job_provider_mappings_hireuo_job_idx").on(table.hireuoJobId),
+    index("hireuo_job_provider_mappings_sync_status_idx").on(table.syncStatus),
+  ],
+);
+
+// Job Skills (many-to-many)
+export const jobSkills = pgTable(
+  "hireuo_job_skills",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    jobId: uuid("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id").notNull().references(() => skills.id, { onDelete: "cascade" }),
+    isRequired: boolean("is_required").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("hireuo_job_skills_job_skill_uidx").on(table.jobId, table.skillId),
+    index("hireuo_job_skills_skill_idx").on(table.skillId),
+  ],
+);
+
+// Job Industry Assignments (many-to-many)
+export const jobIndustryAssignments = pgTable(
+  "hireuo_job_industry_assignments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    jobId: uuid("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    industryId: uuid("industry_id").notNull().references(() => industries.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("hireuo_job_industry_assignments_job_industry_uidx").on(table.jobId, table.industryId),
+    index("hireuo_job_industry_assignments_industry_idx").on(table.industryId),
+  ],
+);
+
+// Job Profession Assignments (many-to-many)
+export const jobProfessionAssignments = pgTable(
+  "hireuo_job_profession_assignments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    jobId: uuid("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    professionId: uuid("profession_id").notNull().references(() => professions.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("hireuo_job_profession_assignments_job_profession_uidx").on(table.jobId, table.professionId),
+    index("hireuo_job_profession_assignments_profession_idx").on(table.professionId),
   ],
 );
 
