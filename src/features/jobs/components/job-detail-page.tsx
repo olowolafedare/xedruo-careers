@@ -9,6 +9,7 @@ import { getCurrentSession } from "@/src/lib/auth/session-store";
 import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
+import { ExpandableText } from "./expandable-text";
 
 export default async function JobDetailPage({
   params,
@@ -107,18 +108,18 @@ export default async function JobDetailPage({
           </div>
           <div className="mt-8 border-t border-[#E2E8F0] pt-6">
             <h2 className="text-lg font-bold text-[#0B1B3D]">About the role</h2>
-            <div className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[#475569]">{job.description}</div>
+            <ExpandableText text={job.description} className="mt-3" />
           </div>
           {job.responsibilities && (
             <div className="mt-8 border-t border-[#E2E8F0] pt-6">
               <h2 className="text-lg font-bold text-[#0B1B3D]">Responsibilities</h2>
-              <div className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[#475569]">{job.responsibilities}</div>
+              <ExpandableText text={job.responsibilities} className="mt-3" />
             </div>
           )}
           {job.requirements && (
             <div className="mt-8 border-t border-[#E2E8F0] pt-6">
               <h2 className="text-lg font-bold text-[#0B1B3D]">Requirements</h2>
-              <div className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[#475569]">{job.requirements}</div>
+              <ExpandableText text={job.requirements} className="mt-3" />
             </div>
           )}
         </article>
