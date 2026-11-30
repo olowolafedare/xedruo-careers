@@ -10,6 +10,7 @@ import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/
 import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import { ExpandableText } from "./expandable-text";
+import { generateJobPostingSchema } from "@/src/lib/seo/job-posting";
 
 export default async function JobDetailPage({
   params,
@@ -35,10 +36,22 @@ export default async function JobDetailPage({
     requirements: jobs.requirements,
     responsibilities: jobs.responsibilities,
     location: jobs.location,
+    cityId: jobs.cityId,
+    stateId: jobs.stateId,
+    countryId: jobs.countryId,
     employment_type: jobs.employmentType,
     workplace_type: jobs.workplaceType,
+    salaryMin: jobs.salaryMin,
+    salaryMax: jobs.salaryMax,
+    salaryCurrency: jobs.salaryCurrency,
+    experienceLevel: jobs.experienceLevel,
     status: jobs.status,
     created_at: jobs.createdAt,
+    published_at: jobs.publishedAt,
+    expires_at: jobs.expiresAt,
+    originalJobUrl: jobs.originalJobUrl,
+    applicationUrl: jobs.applicationUrl,
+    remoteEligibleCountries: jobs.remoteEligibleCountries,
     company_name: companies.name,
   }).from(jobs).innerJoin(companies, eq(jobs.companyId, companies.id)).where(and(
     isId ? eq(jobs.id, slug) : eq(jobs.slug, slug),
@@ -65,7 +78,49 @@ export default async function JobDetailPage({
     : [];
   const canUseCandidateActions = !internal || candidateProfile?.onboardingCompleted;
 
+  // Generate JobPosting structured data
+  const jobPostingSchema = generateJobPostingSchema({
+    title: job.title,
+    description: job.description,
+    companyName: job.company_name,
+    location: job.workplace_type === "remote" && job.remoteEligibleCountries?.length
+      ? {
+          type: "Place",
+          address: {
+            type: "PostalAddress",
+            addressCountry: "NG", // Default, should be resolved from countryId
+          },
+          jobLocationType: "TELECOMMUTE",
+          applicantLocationRequirements: (job.remoteEligibleCountries || []).map(c => ({
+            type: "Country",
+            name: c.toUpperCase(),
+          })),
+        }
+      : {
+          type: "Place",
+          address: {
+            type: "PostalAddress",
+            addressCountry: "NG", // Should be resolved from countryId
+          },
+        },
+    employmentType: job.employment_type,
+    workplaceType: job.workplace_type,
+    salaryMin: job.salaryMin,
+    salaryMax: job.salaryMax,
+    salaryCurrency: job.salaryCurrency,
+    experienceLevel: job.experienceLevel,
+    datePosted: job.published_at?.toISOString() || job.created_at.toISOString(),
+    validThrough: job.expires_at?.toISOString() || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    jobId: job.id,
+    originalUrl: job.originalJobUrl,
+    applicationUrl: job.applicationUrl,
+  });
+
   return <>
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(jobPostingSchema) }}
+    />
     {!internal && (
       <header className="border-b border-[#E2E8F0] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
