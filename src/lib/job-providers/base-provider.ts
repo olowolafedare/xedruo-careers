@@ -12,7 +12,9 @@ import {
   skills,
   jobIndustryAssignments,
   jobProfessionAssignments,
-  jobSkills
+  jobSkills,
+  companies,
+  accounts
 } from "@/src/lib/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { randomUUID } from "crypto";
@@ -153,10 +155,45 @@ export abstract class BaseJobProvider implements JobProvider {
             }
           } else {
             const { industryIds: _, professionIds: __, skillIds: ___, ...jobData } = resolved;
+            
+
+            let systemCompanyId: string;
+            const [systemCompany] = await db
+              .select({ id: companies.id })
+              .from(companies)
+              .where(eq(companies.slug, "hireuo-system"))
+              .limit(1);
+            
+            if (systemCompany) {
+              systemCompanyId = systemCompany.id;
+            } else {
+
+              const [anyCompany] = await db
+                .select({ id: companies.id })
+                .from(companies)
+                .limit(1);
+              
+              if (!anyCompany) {
+                throw new Error("No company available for external job import");
+              }
+              systemCompanyId = anyCompany.id;
+            }
+
+            const [systemAccount] = await db
+              .select({ id: accounts.id })
+              .from(accounts)
+              .limit(1);
+            
+            if (!systemAccount) {
+              throw new Error("No account available for external job import");
+            }
+
             const [newJob] = await db
               .insert(jobs)
               .values({
                 ...jobData,
+                companyId: systemCompanyId,
+                createdBy: systemAccount.id,
                 providerId: this.id,
                 externalJobId: providerJob.externalId,
                 status: "published",
