@@ -62,6 +62,6 @@ export async function syncAllProviders(params?: Record<string, unknown>): Promis
   }
 }
 
-export { JobProvider } from "./types";
+export type { JobProvider } from "./types";
 export { BaseJobProvider } from "./base-provider";
 export { JobbermanProvider } from "./jobberman-provider";
