@@ -83,7 +83,7 @@ async function getRemoteJobs(
   
   if (country) {
     conditions.push(
-      sql`${jobs.remote_eligible_countries} @> ${JSON.stringify([country])}::jsonb`
+      sql`${jobs.remoteEligibleCountries} @> ${JSON.stringify([country])}::jsonb`
     );
   }
   
