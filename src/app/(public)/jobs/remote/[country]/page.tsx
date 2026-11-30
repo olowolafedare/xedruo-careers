@@ -39,7 +39,7 @@ async function getRemoteCountryData(countrySlug: string) {
     .where(and(
       eq(jobs.status, "published"),
       eq(jobs.workplaceType, "remote"),
-      sql`${jobs.remote_eligible_countries} @> ${JSON.stringify([countrySlug])}::jsonb`,
+      sql`${jobs.remoteEligibleCountries} @> ${JSON.stringify([countrySlug])}::jsonb`,
       gt(jobs.expiresAt, new Date()),
       eq(industries.isActive, true)
     ))
@@ -53,7 +53,7 @@ async function getRemoteCountryData(countrySlug: string) {
     .where(and(
       eq(jobs.status, "published"),
       eq(jobs.workplaceType, "remote"),
-      sql`${jobs.remote_eligible_countries} @> ${JSON.stringify([countrySlug])}::jsonb`,
+      sql`${jobs.remoteEligibleCountries} @> ${JSON.stringify([countrySlug])}::jsonb`,
       gt(jobs.expiresAt, new Date())
     ));
   
@@ -75,7 +75,7 @@ async function getRemoteJobs(
   const conditions = [
     eq(jobs.status, "published"),
     eq(jobs.workplaceType, "remote"),
-    sql`${jobs.remote_eligible_countries} @> ${JSON.stringify([countrySlug])}::jsonb`,
+    sql`${jobs.remoteEligibleCountries} @> ${JSON.stringify([countrySlug])}::jsonb`,
     gt(jobs.expiresAt, new Date()),
   ];
   

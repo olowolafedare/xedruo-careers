@@ -28,8 +28,8 @@ export interface JobPostingData {
       name: string;
     }[];
   };
-  employmentType: "FULL_TIME" | "PART_TIME" | "CONTRACTOR" | "TEMPORARY" | "INTERN" | "OTHER";
-  workplaceType: "ONSITE" | "REMOTE" | "HYBRID";
+  employmentType: "full_time" | "part_time" | "contract" | "temporary" | "internship" | "freelance";
+  workplaceType: "onsite" | "remote" | "hybrid";
   salaryMin?: number;
   salaryMax?: number;
   salaryCurrency?: string;
@@ -42,7 +42,7 @@ export interface JobPostingData {
 }
 
 export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema {
-  const employmentTypeMap: Record<string, JobPostingData["employmentType"]> = {
+  const employmentTypeMap: Record<JobPostingData["employmentType"], JobPostingSchema["employmentType"]> = {
     full_time: "FULL_TIME",
     part_time: "PART_TIME",
     contract: "CONTRACTOR",
@@ -51,11 +51,14 @@ export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema
     freelance: "OTHER",
   };
   
-  const workplaceTypeMap: Record<string, JobPostingData["workplaceType"]> = {
-    onsite: "ONSITE",
-    remote: "REMOTE",
-    hybrid: "HYBRID",
+  const workplaceTypeMap: Record<JobPostingData["workplaceType"], JobPostingSchema["jobLocationType"]> = {
+    onsite: undefined,
+    remote: "TELECOMMUTE",
+    hybrid: undefined,
   };
+  
+  const isRemote = data.workplaceType === "remote";
+  const isRemoteLocation = isRemote && "jobLocationType" in data.location;
   
   const baseSchema: JobPostingSchema = {
     "@context": "https://schema.org",
@@ -76,25 +79,44 @@ export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema
       ...(data.companyUrl && { url: data.companyUrl }),
       ...(data.companyLogo && { logo: data.companyLogo }),
     },
-    jobLocationType: data.workplaceType === "remote" ? "TELECOMMUTE" : undefined,
+    jobLocationType: workplaceTypeMap[data.workplaceType],
   };
   
-  if (data.workplaceType === "remote" && "jobLocationType" in data.location) {
+  if (isRemoteLocation) {
+    const remoteLocation = data.location as {
+      type: "Place";
+      address: { type: "PostalAddress"; addressCountry: string };
+      jobLocationType: "TELECOMMUTE";
+      applicantLocationRequirements: { type: "Country"; name: string }[];
+    };
+    
     return {
       ...baseSchema,
       jobLocation: {
         "@type": "Place",
         address: {
           "@type": "PostalAddress",
-          addressCountry: data.location.address.addressCountry,
+          addressCountry: remoteLocation.address.addressCountry,
         },
       },
-      applicantLocationRequirements: data.location.applicantLocationRequirements.map(loc => ({
+      applicantLocationRequirements: remoteLocation.applicantLocationRequirements.map(loc => ({
         "@type": "Country",
         name: loc.name,
       })),
     };
   }
+  
+  const onsiteLocation = data.location as {
+    type: "Place";
+    address: {
+      type: "PostalAddress";
+      streetAddress?: string;
+      addressLocality?: string;
+      addressRegion?: string;
+      addressCountry: string;
+      postalCode?: string;
+    };
+  };
   
   return {
     ...baseSchema,
@@ -102,11 +124,11 @@ export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema
       "@type": "Place",
       address: {
         "@type": "PostalAddress",
-        ...(data.location.address.streetAddress && { streetAddress: data.location.address.streetAddress }),
-        ...(data.location.address.addressLocality && { addressLocality: data.location.address.addressLocality }),
-        ...(data.location.address.addressRegion && { addressRegion: data.location.address.addressRegion }),
-        addressCountry: data.location.address.addressCountry,
-        ...(data.location.address.postalCode && { postalCode: data.location.address.postalCode }),
+        ...(onsiteLocation.address.streetAddress && { streetAddress: onsiteLocation.address.streetAddress }),
+        ...(onsiteLocation.address.addressLocality && { addressLocality: onsiteLocation.address.addressLocality }),
+        ...(onsiteLocation.address.addressRegion && { addressRegion: onsiteLocation.address.addressRegion }),
+        addressCountry: onsiteLocation.address.addressCountry,
+        ...(onsiteLocation.address.postalCode && { postalCode: onsiteLocation.address.postalCode }),
       },
     },
   };
