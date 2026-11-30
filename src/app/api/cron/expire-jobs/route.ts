@@ -37,13 +37,14 @@ export async function GET(request: Request) {
     const expiredIds = expiredJobs.map(j => j.id);
 
 
+    const placeholders = expiredIds.map(() => "?").join(",");
     await db
       .update(jobs)
       .set({
         status: "archived",
         updatedAt: now,
       })
-      .where(sql`${jobs.id} IN (${expiredIds.map(() => "?").join(",")})`, ...expiredIds);
+      .where(sql`${jobs.id} IN (${sql.raw(placeholders)})`, ...expiredIds);
 
 
     console.log(`[Cron] Expired ${expiredJobs.length} jobs after ${EXPIRATION_DAYS} days`);
