@@ -88,4 +88,7 @@ export interface MappedJobData {
   remoteEligibleCountries?: string[];
   metaTitle?: string;
   metaDescription?: string;
+  industryIds?: string[];
+  professionIds?: string[];
+  skillIds?: string[];
 }
