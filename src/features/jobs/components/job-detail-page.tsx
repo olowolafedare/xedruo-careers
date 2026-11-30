@@ -83,62 +83,62 @@ export default async function JobDetailPage({
         </div>
       </header>
     )}
-    <div className={internal ? "space-y-6" : "mx-auto max-w-6xl px-5 py-8 sm:px-8"}>
+    <div className={internal ? "space-y-6 overflow-x-hidden" : "mx-auto max-w-6xl px-5 py-8 sm:px-8 overflow-x-hidden"}>
       <Link href={backTo} className="inline-flex items-center gap-2 text-sm font-semibold text-[#64748B] transition hover:text-[#1746D1]">
         <ArrowLeft size={16} /> All jobs
       </Link>
       <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
-        <article className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-9">
-          <div className="flex items-start gap-4">
+        <article className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-9 overflow-x-hidden">
+          <div className="flex items-start gap-4 min-w-0">
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
               <BriefcaseBusiness size={22} />
             </span>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[#0B1B3D] sm:text-3xl">{job.title}</h1>
-              <p className="mt-1.5 font-medium text-[#64748B]">{job.company_name}</p>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-2xl font-bold tracking-tight text-[#0B1B3D] sm:text-3xl break-words">{job.title}</h1>
+              <p className="mt-1.5 font-medium text-[#64748B] break-words">{job.company_name}</p>
               <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#64748B]">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin size={15} />
-                  {formatJobLocation({ location: job.location, workplace_type: job.workplace_type })}
+                <span className="inline-flex items-center gap-1.5 break-words">
+                  <MapPin size={15} className="shrink-0" />
+                  <span className="break-words">{formatJobLocation({ location: job.location, workplace_type: job.workplace_type })}</span>
                 </span>
-                <span>{formatEmploymentType(job.employment_type)}{job.workplace_type ? ` · ${formatWorkplaceType(job.workplace_type)}` : ""}</span>
-                <span>Posted {new Date(job.created_at).toLocaleDateString("en", { dateStyle: "medium" })}</span>
+                <span className="break-words">{formatEmploymentType(job.employment_type)}{job.workplace_type ? ` · ${formatWorkplaceType(job.workplace_type)}` : ""}</span>
+                <span className="break-words">Posted {new Date(job.created_at).toLocaleDateString("en", { dateStyle: "medium" })}</span>
               </p>
             </div>
           </div>
-          <div className="mt-8 border-t border-[#E2E8F0] pt-6">
+          <div className="mt-8 border-t border-[#E2E8F0] pt-6 min-w-0">
             <h2 className="text-lg font-bold text-[#0B1B3D]">About the role</h2>
             <ExpandableText text={job.description} className="mt-3" />
           </div>
           {job.responsibilities && (
-            <div className="mt-8 border-t border-[#E2E8F0] pt-6">
+            <div className="mt-8 border-t border-[#E2E8F0] pt-6 min-w-0">
               <h2 className="text-lg font-bold text-[#0B1B3D]">Responsibilities</h2>
               <ExpandableText text={job.responsibilities} className="mt-3" />
             </div>
           )}
           {job.requirements && (
-            <div className="mt-8 border-t border-[#E2E8F0] pt-6">
+            <div className="mt-8 border-t border-[#E2E8F0] pt-6 min-w-0">
               <h2 className="text-lg font-bold text-[#0B1B3D]">Requirements</h2>
               <ExpandableText text={job.requirements} className="mt-3" />
             </div>
           )}
         </article>
-        <aside className="h-fit space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
-          <div>
-            <h2 className="font-bold text-[#0B1B3D]">Interested in this role?</h2>
-            <p className="mt-1.5 text-sm leading-6 text-[#64748B]">Submit your application to let the hiring team know you&apos;re interested</p>
+        <aside className="min-w-0 h-fit space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs overflow-x-hidden">
+          <div className="min-w-0">
+            <h2 className="font-bold text-[#0B1B3D] break-words">Interested in this role?</h2>
+            <p className="mt-1.5 text-sm leading-6 text-[#64748B] break-words">Submit your application to let the hiring team know you&apos;re interested</p>
           </div>
           {canUseCandidateActions ? (
-            <div className="space-y-3">
+            <div className="space-y-3 min-w-0">
               <ApplyButton jobId={job.id} jobSlug={job.slug} applied={applied} applyOnLoad={apply === "1"} returnTo={actionReturnTo} />
               <SaveButton jobId={job.id} initiallySaved={saved} returnTo={internal ? internalDetail : "/applicant"} />
             </div>
           ) : (
-            <Link href={`/applicant?next=${encodeURIComponent(internalDetail)}`} className="block rounded-xl bg-blue-50 px-4 py-3 text-center text-sm font-bold text-[#1746D1] transition hover:bg-blue-100">
+            <Link href={`/applicant?next=${encodeURIComponent(internalDetail)}`} className="block rounded-xl bg-blue-50 px-4 py-3 text-center text-sm font-bold text-[#1746D1] transition hover:bg-blue-100 break-words">
               Complete your candidate profile to apply
             </Link>
           )}
-          <p className="text-xs leading-5 text-[#94A3B8]">Track your application from your candidate workspace</p>
+          <p className="text-xs leading-5 text-[#94A3B8] break-words">Track your application from your candidate workspace</p>
         </aside>
       </div>
     </div>

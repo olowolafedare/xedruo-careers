@@ -70,18 +70,18 @@ export default function ApplyButton({
   }, [apply, applyOnLoad, done]);
 
   return (
-    <div>
+    <div className="min-w-0">
       {done ? (
-        <div>
+        <div className="min-w-0">
           <p
             role="status"
-            className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800"
+            className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800 break-words"
           >
             {message || "You have applied for this role."}
           </p>
           <Link
             href="/candidate/applications"
-            className="mt-3 inline-flex text-sm font-bold text-[#1746D1] hover:underline"
+            className="mt-3 inline-flex text-sm font-bold text-[#1746D1] hover:underline break-words"
           >
             View your applications
           </Link>
@@ -91,12 +91,12 @@ export default function ApplyButton({
           <button
             onClick={() => void apply()}
             disabled={busy}
-            className="w-full rounded-xl bg-[#1746D1] px-5 py-3.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] disabled:opacity-60"
+            className="w-full rounded-xl bg-[#1746D1] px-5 py-3.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] disabled:opacity-60 break-words"
           >
             {busy ? "Submitting…" : "Apply for this job"}
           </button>
           {message && (
-            <p role="alert" className="mt-3 text-sm text-red-700">
+            <p role="alert" className="mt-3 text-sm text-red-700 break-words">
               {message}
             </p>
           )}

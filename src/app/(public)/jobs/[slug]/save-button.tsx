@@ -53,12 +53,12 @@ export default function SaveButton({
     }
   }
   return (
-    <div>
+    <div className="min-w-0">
       <button
         type="button"
         onClick={() => void toggle()}
         disabled={busy}
-        className={`${compact ? "w-full rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-xs" : "w-full rounded-xl border border-[#E2E8F0] px-5 py-3 text-sm"} font-semibold text-[#0B1B3D] bg-white hover:bg-slate-50 transition shadow-xs disabled:opacity-60`}
+        className={`${compact ? "w-full rounded-xl border border-[#E2E8F0] px-3 py-2.5 text-xs" : "w-full rounded-xl border border-[#E2E8F0] px-5 py-3 text-sm"} font-semibold text-[#0B1B3D] bg-white hover:bg-slate-50 transition shadow-xs disabled:opacity-60 break-words`}
       >
         {busy
           ? "Updating…"
@@ -67,7 +67,7 @@ export default function SaveButton({
           : compact ? "Save job" : "Save this job"}
       </button>
       {error && (
-        <p role="alert" className="mt-2 text-xs text-red-700">
+        <p role="alert" className="mt-2 text-xs text-red-700 break-words">
           {error}
         </p>
       )}
