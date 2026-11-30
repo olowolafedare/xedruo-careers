@@ -4,7 +4,7 @@ import { and, eq, gt } from "drizzle-orm";
 import { ArrowLeft, BriefcaseBusiness, MapPin } from "lucide-react";
 
 import { getDb } from "@/src/lib/db";
-import { candidateProfiles, companies, jobs, applications, savedJobs } from "@/src/lib/db/schema";
+import { candidateProfiles, companies, jobs, applications, savedJobs, countries } from "@/src/lib/db/schema";
 import { getCurrentSession } from "@/src/lib/auth/session-store";
 import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";

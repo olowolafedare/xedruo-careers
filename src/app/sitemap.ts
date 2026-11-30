@@ -9,7 +9,7 @@ import {
   professions,
   companies
 } from "@/src/lib/db/schema";
-import { eq, gt, count, sql } from "drizzle-orm";
+import { eq, gt, count, sql, and } from "drizzle-orm";
 
 const BASE_URL = process.env.HIREUO_APP_ORIGIN || "https://hireuo.xedruo.com";
 
