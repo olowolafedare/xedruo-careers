@@ -60,6 +60,49 @@ export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema
   const isRemote = data.workplaceType === "remote";
   const isRemoteLocation = isRemote && "jobLocationType" in data.location;
   
+  const jobLocation = (() => {
+    if (isRemoteLocation) {
+      const remoteLocation = data.location as {
+        type: "Place";
+        address: { type: "PostalAddress"; addressCountry: string };
+        jobLocationType: "TELECOMMUTE";
+        applicantLocationRequirements: { type: "Country"; name: string }[];
+      };
+      
+      return {
+        "@type": "Place",
+        address: {
+          "@type": "PostalAddress",
+          addressCountry: remoteLocation.address.addressCountry,
+        },
+      } as const;
+    }
+    
+    const onsiteLocation = data.location as {
+      type: "Place";
+      address: {
+        type: "PostalAddress";
+        streetAddress?: string;
+        addressLocality?: string;
+        addressRegion?: string;
+        addressCountry: string;
+        postalCode?: string;
+      };
+    };
+    
+    return {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        ...(onsiteLocation.address.streetAddress && { streetAddress: onsiteLocation.address.streetAddress }),
+        ...(onsiteLocation.address.addressLocality && { addressLocality: onsiteLocation.address.addressLocality }),
+        ...(onsiteLocation.address.addressRegion && { addressRegion: onsiteLocation.address.addressRegion }),
+        addressCountry: onsiteLocation.address.addressCountry,
+        ...(onsiteLocation.address.postalCode && { postalCode: onsiteLocation.address.postalCode }),
+      },
+    } as const;
+  })();
+  
   const baseSchema: JobPostingSchema = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
@@ -79,6 +122,7 @@ export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema
       ...(data.companyUrl && { url: data.companyUrl }),
       ...(data.companyLogo && { logo: data.companyLogo }),
     },
+    jobLocation,
     jobLocationType: workplaceTypeMap[data.workplaceType],
   };
   
@@ -92,13 +136,6 @@ export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema
     
     return {
       ...baseSchema,
-      jobLocation: {
-        "@type": "Place",
-        address: {
-          "@type": "PostalAddress",
-          addressCountry: remoteLocation.address.addressCountry,
-        },
-      },
       applicantLocationRequirements: remoteLocation.applicantLocationRequirements.map(loc => ({
         "@type": "Country",
         name: loc.name,
@@ -106,32 +143,7 @@ export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema
     };
   }
   
-  const onsiteLocation = data.location as {
-    type: "Place";
-    address: {
-      type: "PostalAddress";
-      streetAddress?: string;
-      addressLocality?: string;
-      addressRegion?: string;
-      addressCountry: string;
-      postalCode?: string;
-    };
-  };
-  
-  return {
-    ...baseSchema,
-    jobLocation: {
-      "@type": "Place",
-      address: {
-        "@type": "PostalAddress",
-        ...(onsiteLocation.address.streetAddress && { streetAddress: onsiteLocation.address.streetAddress }),
-        ...(onsiteLocation.address.addressLocality && { addressLocality: onsiteLocation.address.addressLocality }),
-        ...(onsiteLocation.address.addressRegion && { addressRegion: onsiteLocation.address.addressRegion }),
-        addressCountry: onsiteLocation.address.addressCountry,
-        ...(onsiteLocation.address.postalCode && { postalCode: onsiteLocation.address.postalCode }),
-      },
-    },
-  };
+  return baseSchema;
 }
 
 export function generateItemListSchema(items: Array<{ url: string; name: string; position: number }>) {

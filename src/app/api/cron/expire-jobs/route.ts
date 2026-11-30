@@ -34,9 +34,8 @@ export async function GET(request: Request) {
       });
     }
 
-    const expiredIds = expiredJobs.map(j => j.id);
+const expiredIds = expiredJobs.map(j => j.id);
 
-     ]
     await db
       .update(jobs)
       .set({
