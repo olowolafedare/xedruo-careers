@@ -111,15 +111,15 @@ export default async function JobDetailPage({
         },
     employmentType: job.employment_type,
     workplaceType: job.workplace_type,
-    salaryMin: job.salaryMin,
-    salaryMax: job.salaryMax,
-    salaryCurrency: job.salaryCurrency,
-    experienceLevel: job.experienceLevel,
+    salaryMin: job.salaryMin ?? undefined,
+    salaryMax: job.salaryMax ?? undefined,
+    salaryCurrency: job.salaryCurrency ?? undefined,
+    experienceLevel: job.experienceLevel ?? undefined,
     datePosted: job.published_at?.toISOString() || job.created_at.toISOString(),
     validThrough: job.expires_at?.toISOString() || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
     jobId: job.id,
-    originalUrl: job.originalJobUrl,
-    applicationUrl: job.applicationUrl,
+    originalUrl: job.originalJobUrl ?? undefined,
+    applicationUrl: job.applicationUrl ?? undefined,
   });
 
   return <>
