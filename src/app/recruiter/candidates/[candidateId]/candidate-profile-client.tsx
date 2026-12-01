@@ -298,7 +298,7 @@ export default function CandidateProfileClient({
 
   if (!data) return null;
 
-  const { profile, documents, applications: candidateApplications, applicationSpecificData, accountEmail } = data;
+  const { profile, documents, applications: candidateApplications, applicationSpecificData, accountEmail, accountEmailVerified } = data;
   const currentApplication = applicationId
     ? candidateApplications.find((a) => a.id === applicationId)
     : null;
