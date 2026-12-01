@@ -106,6 +106,7 @@ export const candidateProfiles = pgTable(
     searchTiming: text("search_timing"),
     discoverable: boolean("discoverable").notNull().default(false),
     onboardingCompleted: boolean("onboarding_completed").notNull().default(false),
+    profilePictureKey: text("profile_picture_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
