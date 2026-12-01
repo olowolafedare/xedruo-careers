@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq, gt } from "drizzle-orm";
-import { ArrowLeft, BriefcaseBusiness, MapPin } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, MapPin, Share2 } from "lucide-react";
 
 import { getDb } from "@/src/lib/db";
 import { candidateProfiles, companies, jobs, applications, savedJobs, countries } from "@/src/lib/db/schema";
@@ -11,6 +11,7 @@ import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import { ExpandableText } from "./expandable-text";
 import { generateJobPostingSchema } from "@/src/lib/seo/job-posting";
+import { WhatsAppShareButton, ShareButtons } from "@/src/components/shared/share-buttons";
 
 export default async function JobDetailPage({
   params,
@@ -148,26 +149,29 @@ export default async function JobDetailPage({
       <Link href={backTo} className="inline-flex items-center gap-2 text-sm font-semibold text-[#64748B] transition hover:text-[#1746D1]">
         <ArrowLeft size={16} /> All jobs
       </Link>
-      <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
-        <article className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-9 overflow-x-hidden">
-          <div className="flex items-start gap-4 min-w-0">
-            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
-              <BriefcaseBusiness size={22} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-2xl font-bold tracking-tight text-[#0B1B3D] sm:text-3xl break-words">{job.title}</h1>
-              <p className="mt-1.5 font-medium text-[#64748B] break-words">{job.company_name}</p>
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#64748B]">
-                <span className="inline-flex items-center gap-1.5 break-words">
-                  <MapPin size={15} className="shrink-0" />
-                  <span className="break-words">{formatJobLocation({ location: job.location, workplace_type: job.workplace_type })}</span>
+<div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
+            <article className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-9 overflow-x-hidden">
+              <div className="flex items-start gap-4 min-w-0">
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
+                  <BriefcaseBusiness size={22} />
                 </span>
-                <span className="break-words">{formatEmploymentType(job.employment_type)}{job.workplace_type ? ` · ${formatWorkplaceType(job.workplace_type)}` : ""}</span>
-                <span className="break-words">Posted {new Date(job.created_at).toLocaleDateString("en", { dateStyle: "medium" })}</span>
-              </p>
-            </div>
-          </div>
-          <div className="mt-8 border-t border-[#E2E8F0] pt-6 min-w-0">
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-2xl font-bold tracking-tight text-[#0B1B3D] sm:text-3xl break-words">{job.title}</h1>
+                  <p className="mt-1.5 font-medium text-[#64748B] break-words">{job.company_name}</p>
+                  <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#64748B]">
+                    <span className="inline-flex items-center gap-1.5 break-words">
+                      <MapPin size={15} className="shrink-0" />
+                      <span className="break-words">{formatJobLocation({ location: job.location, workplace_type: job.workplace_type })}</span>
+                    </span>
+                    <span className="break-words">{formatEmploymentType(job.employment_type)}{job.workplace_type ? ` · ${formatWorkplaceType(job.workplace_type)}` : ""}</span>
+                    <span className="break-words">Posted {new Date(job.created_at).toLocaleDateString("en", { dateStyle: "medium" })}</span>
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 flex items-center gap-2">
+                <WhatsAppShareButton jobTitle={job.title} companyName={job.company_name} jobUrl={`/jobs/${job.slug}`} />
+              </div>
+              <div className="mt-8 border-t border-[#E2E8F0] pt-6 min-w-0">
             <h2 className="text-lg font-bold text-[#0B1B3D]">About the role</h2>
             <ExpandableText text={job.description} className="mt-3" />
           </div>
@@ -199,6 +203,10 @@ export default async function JobDetailPage({
               Complete your candidate profile to apply
             </Link>
           )}
+          <div className="border-t border-[#E2E8F0] pt-4">
+            <p className="text-xs font-semibold text-[#64748B]">Share this job</p>
+            <ShareButtons jobTitle={job.title} companyName={job.company_name} jobUrl={`/jobs/${job.slug}`} description={job.description} />
+          </div>
           <p className="text-xs leading-5 text-[#94A3B8] break-words">Track your application from your candidate workspace</p>
         </aside>
       </div>
