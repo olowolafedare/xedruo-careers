@@ -84,7 +84,7 @@ export default async function JobDetailPage({
     : [];
   const canUseCandidateActions = !internal || candidateProfile?.onboardingCompleted;
 
-  // Generate JobPosting structured data
+
   const countryCode = job.country_code || "NG";
   const jobPostingSchema = generateJobPostingSchema({
     title: job.title,
@@ -117,7 +117,7 @@ export default async function JobDetailPage({
     salaryCurrency: job.salaryCurrency ?? undefined,
     experienceLevel: job.experienceLevel ?? undefined,
     datePosted: job.published_at?.toISOString() || job.created_at.toISOString(),
-    validThrough: job.expires_at?.toISOString() || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    validThrough: job.expires_at?.toISOString() || new Date(job.created_at.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
     jobId: job.id,
     originalUrl: job.originalJobUrl ?? undefined,
     applicationUrl: job.applicationUrl ?? undefined,
