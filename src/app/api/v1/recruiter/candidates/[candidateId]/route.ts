@@ -17,6 +17,9 @@ import {
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
+import {
+  createPrivateFileUrl,
+} from "@/src/lib/storage/r2";
 
 async function resolveNames(db: ReturnType<typeof getDb>, accountIds: string[]): Promise<Map<string, string | null>> {
   if (accountIds.length === 0) return new Map();
@@ -288,9 +291,19 @@ export const GET = withCentralAuthErrors(async function GET(
       .where(eq(accounts.id, candidateId))
       .limit(1);
 
+    let profilePictureUrl: string | null = null;
+    if (profile.profilePictureKey) {
+      try {
+        profilePictureUrl = await createPrivateFileUrl(profile.profilePictureKey);
+      } catch (error) {
+        console.error("Failed to generate profile picture URL:", error);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       profile,
+      profilePictureUrl,
       documents,
       applications: candidateApplications,
       applicationSpecificData,
