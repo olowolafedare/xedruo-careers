@@ -840,6 +840,70 @@ export const jobProfessionAssignments = pgTable(
 
 
 
+export const jobSubmissionStatusEnum = pgEnum("job_submission_status", [
+  "pending",
+  "under_review",
+  "approved",
+  "rejected",
+  "published",
+  "archived",
+]);
+export const jobSubmissionSourceEnum = pgEnum("job_submission_source", [
+  "whatsapp",
+  "email",
+  "web_form",
+  "api",
+  "referral",
+]);
+export const submittedJobs = pgTable(
+  "hireuo_submitted_jobs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    source: jobSubmissionSourceEnum("source").notNull().default("web_form"),
+    sourceReference: text("source_reference"), // WhatsApp message ID, email ID, etc.
+    title: text("title").notNull(),
+    companyName: text("company_name").notNull(),
+    companyWebsite: text("company_website"),
+    companyEmail: text("company_email"),
+    companyPhone: text("company_phone"),
+    description: text("description").notNull(),
+    requirements: text("requirements"),
+    responsibilities: text("responsibilities"),
+    location: text("location"),
+    countryId: uuid("country_id").references(() => countries.id, { onDelete: "set null" }),
+    stateId: uuid("state_id").references(() => states.id, { onDelete: "set null" }),
+    cityId: uuid("city_id").references(() => cities.id, { onDelete: "set null" }),
+    employmentType: employmentTypeEnum("employment_type"),
+    workplaceType: workplaceTypeEnum("workplace_type"),
+    salaryMin: integer("salary_min"),
+    salaryMax: integer("salary_max"),
+    salaryCurrency: text("salary_currency"),
+    experienceLevel: experienceLevelEnum("experience_level"),
+    applicationUrl: text("application_url"),
+    applicationEmail: text("application_email"),
+    contactName: text("contact_name"),
+    contactEmail: text("contact_email"),
+    contactPhone: text("contact_phone"),
+    submittedByAccountId: uuid("submitted_by_account_id").references(() => accounts.id, { onDelete: "set null" }),
+    rawMessage: text("raw_message"), // Original WhatsApp message or submission content
+    status: jobSubmissionStatusEnum("status").notNull().default("pending"),
+    reviewedBy: uuid("reviewed_by").references(() => accounts.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    reviewNote: text("review_note"),
+    publishedJobId: uuid("published_job_id").references(() => jobs.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_submitted_jobs_status_idx").on(table.status),
+    index("hireuo_submitted_jobs_source_idx").on(table.source),
+    index("hireuo_submitted_jobs_submitted_by_idx").on(table.submittedByAccountId),
+    index("hireuo_submitted_jobs_reviewed_by_idx").on(table.reviewedBy),
+    index("hireuo_submitted_jobs_created_idx").on(table.createdAt),
+    index("hireuo_submitted_jobs_country_idx").on(table.countryId),
+  ],
+);
+
 export const interviewFormatEnum = pgEnum("hireuo_interview_format", ["video", "phone", "onsite"]);
 export const interviewStatusEnum = pgEnum("hireuo_interview_status", ["scheduled", "completed", "cancelled"]);
 export const interviews = pgTable(
