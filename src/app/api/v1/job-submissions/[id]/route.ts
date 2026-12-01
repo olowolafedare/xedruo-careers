@@ -3,7 +3,6 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/src/lib/db";
 import { submittedJobs, jobs, companies, accounts } from "@/src/lib/db/schema";
 import { requireStaff } from "@/src/lib/auth/require-staff";
-import { v4 as uuidv4 } from "uuid";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -33,7 +32,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   try {
-    const { staff } = await requireStaff();
+    const { account } = await requireStaff();
     const { id } = await params;
     const body = await request.json();
     const { status, reviewNote } = body;
@@ -61,7 +60,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
     if (status) {
       updateData.status = status;
-      updateData.reviewedBy = staff.account.id;
+      updateData.reviewedBy = account.id;
       updateData.reviewedAt = new Date();
     }
     if (reviewNote !== undefined) {

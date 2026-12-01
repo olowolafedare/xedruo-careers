@@ -10,7 +10,7 @@ interface RouteParams {
 
 export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
-    const { staff: staffInfo } = await requireStaff();
+    const { account } = await requireStaff();
     const { id } = await params;
     const body = await request.json();
     const { companyId, publishedByAccountId } = body;
@@ -105,8 +105,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         publishedAt: new Date(),
         expiresAt,
         remoteEligibleCountries: submission.workplaceType === "remote" ? ["NG", "GB", "CA"] : [],
-        createdBy: publishedByAccountId || staffInfo.account.id,
-        updatedBy: publishedByAccountId || staffInfo.account.id,
+        createdBy: publishedByAccountId || account.id,
+        updatedBy: publishedByAccountId || account.id,
       })
       .returning();
 
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       .set({
         status: "published",
         publishedJobId: createdJob.id,
-        reviewedBy: staffInfo.account.id,
+        reviewedBy: account.id,
         reviewedAt: new Date(),
         reviewNote: `Published as job ${createdJob.id}`,
         updatedAt: new Date(),
