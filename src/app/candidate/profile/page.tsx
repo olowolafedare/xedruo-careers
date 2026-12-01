@@ -8,7 +8,11 @@ import {
   CircleUserRound,
   FileText,
   MapPin,
+  Camera,
+  Trash2,
+  X,
 } from "lucide-react";
+import { Avatar } from "@/src/components/shared/avatar";
 
 type CandidateProfile = {
   fullName: string | null;
@@ -20,6 +24,7 @@ type CandidateProfile = {
   workplacePreference: string | null;
   onboardingCompleted: boolean;
   discoverable: boolean;
+  profilePictureKey: string | null;
 };
 
 type ProfileResponse = {
@@ -38,6 +43,12 @@ type ResumeResponse = {
     sizeBytes: number;
     url: string;
   } | null;
+  error?: string;
+};
+
+type ProfilePictureResponse = {
+  success?: boolean;
+  profilePictureUrl?: string | null;
   error?: string;
 };
 
@@ -63,7 +74,10 @@ export default function CandidateProfilePage() {
   const [location, setLocation] = useState("");
   const [resumeUrl, setResumeUrl] = useState("");
   const [resumeName, setResumeName] = useState("");
+  const [profilePictureUrl, setProfilePictureUrl] = useState<string | null>(null);
   const [uploadingResume, setUploadingResume] = useState(false);
+  const [uploadingPicture, setUploadingPicture] = useState(false);
+  const [pictureError, setPictureError] = useState("");
   const [resumeError, setResumeError] = useState("");
   const [visibilityError, setVisibilityError] = useState("");
   const [savingVisibility, setSavingVisibility] = useState(false);
@@ -75,13 +89,18 @@ export default function CandidateProfilePage() {
 
     async function loadProfile() {
       try {
-        const [profileResponse, resumeResponse] = await Promise.all([
+        const [profileResponse, resumeResponse, pictureResponse] = await Promise.all([
           fetch("/api/v1/candidate/profile", {
             method: "GET",
             credentials: "same-origin",
             cache: "no-store",
           }),
           fetch("/api/v1/candidate/resume", {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+          }),
+          fetch("/api/v1/candidate/profile-picture", {
             method: "GET",
             credentials: "same-origin",
             cache: "no-store",
@@ -122,6 +141,15 @@ export default function CandidateProfilePage() {
             setResumeName(resumeData.resume.originalName);
           }
         }
+
+        if (pictureResponse.ok) {
+          const pictureData =
+            (await pictureResponse.json()) as ProfilePictureResponse;
+
+          if (active && pictureData.success && pictureData.profilePictureUrl) {
+            setProfilePictureUrl(pictureData.profilePictureUrl);
+          }
+        }
       } catch (err) {
         console.error("Candidate profile loading failed:", err);
 
@@ -141,6 +169,51 @@ export default function CandidateProfilePage() {
       active = false;
     };
   }, []);
+
+  async function uploadProfilePicture(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fileInput = form.elements.namedItem("profilePicture");
+    const file = fileInput instanceof HTMLInputElement ? fileInput.files?.[0] : undefined;
+    if (!file) return;
+    setUploadingPicture(true);
+    setPictureError("");
+    try {
+      const body = new FormData();
+      body.append("profilePicture", file);
+      const response = await fetch("/api/v1/candidate/profile-picture", {
+        method: "POST",
+        credentials: "same-origin",
+        body,
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.success) throw new Error(payload?.error ?? "Profile picture upload failed.");
+      setProfilePictureUrl(payload.profilePictureUrl);
+      form.reset();
+    } catch (cause) {
+      setPictureError(cause instanceof Error ? cause.message : "Profile picture upload failed.");
+    } finally {
+      setUploadingPicture(false);
+    }
+  }
+
+  async function removeProfilePicture() {
+    setUploadingPicture(true);
+    setPictureError("");
+    try {
+      const response = await fetch("/api/v1/candidate/profile-picture", {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.success) throw new Error(payload?.error ?? "Failed to remove profile picture.");
+      setProfilePictureUrl(null);
+    } catch (cause) {
+      setPictureError(cause instanceof Error ? cause.message : "Failed to remove profile picture.");
+    } finally {
+      setUploadingPicture(false);
+    }
+  }
 
   async function uploadResume(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -300,6 +373,55 @@ export default function CandidateProfilePage() {
 
       {!loading && !error && candidate?.onboardingCompleted ? (
         <>
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
+            <div className="flex items-center gap-4">
+              <Avatar src={profilePictureUrl} name={fullName} size="2xl" />
+              <div className="min-w-0 flex-1">
+                <h2 className="font-bold text-[#0B1B3D]">Profile picture</h2>
+                <p className="mt-1 text-sm text-[#64748B]">Upload a professional photo to personalize your profile</p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <form onSubmit={uploadProfilePicture} className="flex items-center gap-3">
+                <label className="cursor-pointer rounded-xl bg-[#1746D1] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] flex items-center gap-2">
+                  <Camera size={16} />
+                  {uploadingPicture ? "Uploading…" : profilePictureUrl ? "Change picture" : "Upload picture"}
+                  <input
+                    name="profilePicture"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={() => {}}
+                    disabled={uploadingPicture}
+                  />
+                </label>
+                {profilePictureUrl && (
+                  <button
+                    type="button"
+                    onClick={removeProfilePicture}
+                    disabled={uploadingPicture}
+                    className="flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                  >
+                    <Trash2 size={16} />
+                    Remove
+                  </button>
+                )}
+              </form>
+              {pictureError && <p role="alert" className="text-sm text-red-700">{pictureError}</p>}
+            </div>
+
+            {profilePictureUrl && (
+              <div className="mt-4">
+                <img
+                  src={profilePictureUrl}
+                  alt={fullName || "Profile picture"}
+                  className="rounded-xl max-w-xs h-auto border border-[#E2E8F0]"
+                />
+              </div>
+            )}
+          </section>
+
           {details.map(({ icon: Icon, title, rows }) => (
             <section
               key={title}
