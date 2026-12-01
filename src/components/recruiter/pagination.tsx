@@ -4,12 +4,23 @@ export function Pagination({
   basePath,
   page,
   totalPages,
+  extraParams,
 }: {
   basePath: string;
   page: number;
   totalPages: number;
+  extraParams?: Record<string, string>;
 }) {
   if (totalPages <= 1) return null;
+
+  const params = new URLSearchParams();
+  if (extraParams) {
+    Object.entries(extraParams).forEach(([key, value]) => {
+      params.set(key, value);
+    });
+  }
+  const baseQuery = params.toString();
+  const queryPrefix = baseQuery ? `${basePath}?${baseQuery}&` : `${basePath}?`;
 
   return (
     <nav
@@ -18,7 +29,7 @@ export function Pagination({
     >
       {page > 1 ? (
         <Link
-          href={`${basePath}?page=${page - 1}`}
+          href={`${queryPrefix}page=${page - 1}`}
           className="font-semibold text-[#1746D1] transition hover:text-[#1237a8]"
         >
           Previous
@@ -31,7 +42,7 @@ export function Pagination({
       </span>
       {page < totalPages ? (
         <Link
-          href={`${basePath}?page=${page + 1}`}
+          href={`${queryPrefix}page=${page + 1}`}
           className="font-semibold text-[#1746D1] transition hover:text-[#1237a8]"
         >
           Next
