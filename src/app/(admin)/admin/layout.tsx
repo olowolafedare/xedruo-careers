@@ -34,6 +34,12 @@ export default async function AdminLayout({
           >
             Overview
           </Link>
+          <Link
+            href="/admin/job-submissions"
+            className="block rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#64748B] hover:bg-[#F8FAFF] hover:text-[#1746D1] transition"
+          >
+            Job Submissions
+          </Link>
         </nav>
         <div className="mt-auto rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] p-3.5">
           <p className="text-xs font-semibold text-[#64748B]">Signed in as</p>
