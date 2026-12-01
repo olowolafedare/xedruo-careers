@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { Activity } from "lucide-react";
 import { and, count, desc, eq } from "drizzle-orm";
 
@@ -64,6 +65,7 @@ export default async function RecruiterPipelinePage({
         appliedAt: applications.submittedAt,
         candidateName: candidateProfiles.fullName,
         jobTitle: jobs.title,
+        jobSlug: jobs.slug,
       })
       .from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
@@ -86,6 +88,8 @@ export default async function RecruiterPipelinePage({
   if (total > 0 && page > totalPages) {
     redirect(`/recruiter/pipeline?page=${totalPages}`);
   }
+
+  const backUrl = `/recruiter/pipeline?page=${page}${shortlistedOnly ? "&stage=shortlisted" : ""}`;
 
   const stageApplications = new Map<
     string,
@@ -147,13 +151,19 @@ export default async function RecruiterPipelinePage({
                         key={application.id}
                         className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs"
                       >
-                        <p className="text-sm font-bold text-[#0B1B3D]">
+                        <Link
+                          href={`/recruiter/candidates/${application.candidateId}?applicationId=${application.id}&returnTo=${encodeURIComponent(backUrl)}`}
+                          className="text-sm font-bold text-[#0B1B3D] hover:text-[#1746D1] transition"
+                        >
                           {application.candidateName || "Candidate"}
-                        </p>
+                        </Link>
 
-                        <p className="mt-1 truncate text-xs text-[#64748B]">
+                        <Link
+                          href={`/recruiter/jobs/${application.jobSlug}`}
+                          className="mt-1 block truncate text-xs text-[#64748B] hover:text-[#1746D1]"
+                        >
                           {application.jobTitle || "Job opening"}
-                        </p>
+                        </Link>
 
                         <div className="mt-3">
                           <ApplicationStage
@@ -180,6 +190,7 @@ export default async function RecruiterPipelinePage({
             basePath="/recruiter/pipeline"
             page={page}
             totalPages={totalPages}
+            extraParams={shortlistedOnly ? { stage: "shortlisted" } : undefined}
           />
         </>
       ) : (
