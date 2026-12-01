@@ -229,8 +229,8 @@ export default function SubmitJobPage() {
   }
 
   async function handleSubmit() {
-    const requiredFields = ["title", "companyName", "description"];
-    const missing = requiredFields.filter((field) => !extractedData[field as keyof ExtractedData]);
+    const requiredFields = ["title", "companyName", "description"] as const;
+    const missing = requiredFields.filter((field) => !extractedData[field]);
     
     if (missing.length > 0) {
       setError(`Please fill in required fields: ${missing.join(", ")}`);

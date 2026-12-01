@@ -3,7 +3,6 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/src/lib/db";
 import { submittedJobs, jobs, companies, accounts } from "@/src/lib/db/schema";
 import { requireStaff } from "@/src/lib/auth/require-staff";
-import { v4 as uuidv4 } from "uuid";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -11,7 +10,7 @@ interface RouteParams {
 
 export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
-    const { staff } = await requireStaff();
+    const { staff: staffInfo } = await requireStaff();
     const { id } = await params;
     const body = await request.json();
     const { companyId, publishedByAccountId } = body;
@@ -106,8 +105,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         publishedAt: new Date(),
         expiresAt,
         remoteEligibleCountries: submission.workplaceType === "remote" ? ["NG", "GB", "CA"] : [],
-        createdBy: publishedByAccountId || staff.account.id,
-        updatedBy: publishedByAccountId || staff.account.id,
+        createdBy: publishedByAccountId || staffInfo.account.id,
+        updatedBy: publishedByAccountId || staffInfo.account.id,
       })
       .returning();
 
@@ -117,7 +116,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       .set({
         status: "published",
         publishedJobId: createdJob.id,
-        reviewedBy: staff.account.id,
+        reviewedBy: staffInfo.account.id,
         reviewedAt: new Date(),
         reviewNote: `Published as job ${createdJob.id}`,
         updatedAt: new Date(),
