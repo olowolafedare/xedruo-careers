@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Metadata } from "next";
 
 import { requireRecruiter } from "../../_lib/context";
+import CandidateProfileClient from "./candidate-profile-client";
 
 export const metadata: Metadata = {
   title: "Candidate Profile | Recruiter",

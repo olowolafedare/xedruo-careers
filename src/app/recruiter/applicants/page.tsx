@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { Users } from "lucide-react";
 import { count, desc, eq } from "drizzle-orm";
 
@@ -44,6 +45,7 @@ export default async function RecruiterApplicantsPage({
         status: applications.status,
         appliedAt: applications.submittedAt,
         jobTitle: jobs.title,
+        jobSlug: jobs.slug,
         fullName: candidateProfiles.fullName,
       })
       .from(applications)
@@ -68,6 +70,8 @@ export default async function RecruiterApplicantsPage({
     redirect(`/recruiter/applicants?page=${totalPages}`);
   }
 
+  const backUrl = `/recruiter/applicants?page=${page}`;
+
   return (
     <div className="space-y-7">
       <header>
@@ -90,6 +94,8 @@ export default async function RecruiterApplicantsPage({
           <div className="divide-y divide-[#E2E8F0]">
             {applicantRows.map((application) => {
               const fullName = application.fullName;
+              const candidateId = application.candidateId;
+              const profileUrl = `/recruiter/candidates/${candidateId}?applicationId=${application.id}&returnTo=${encodeURIComponent(backUrl)}`;
 
               return (
                 <article
@@ -102,16 +108,16 @@ export default async function RecruiterApplicantsPage({
                     </span>
 
                     <div>
-                      <p className="text-sm font-bold text-[#0B1B3D]">
+                      <Link href={profileUrl} className="text-sm font-bold text-[#0B1B3D] hover:text-[#1746D1] transition">
                         {fullName || "Candidate"}
-                      </p>
+                      </Link>
                       <p className="text-xs text-[#94A3B8]">Candidate</p>
                     </div>
                   </div>
 
-                  <p className="text-sm text-[#475569]">
+                  <Link href={`/recruiter/jobs/${application.jobSlug}`} className="text-sm text-[#475569] hover:text-[#1746D1]">
                     {application.jobTitle || "Job opening"}
-                  </p>
+                  </Link>
 
                   <p className="text-xs text-[#94A3B8]">
                     {application.appliedAt
