@@ -27,6 +27,7 @@ import {
   Trash2,
   Edit,
 } from "lucide-react";
+import { Avatar } from "@/src/components/shared/avatar";
 
 interface CandidateProfile {
   id: string;
@@ -92,6 +93,7 @@ interface StatusHistory {
 
 interface CandidateProfileData {
   profile: CandidateProfile;
+  profilePictureUrl: string | null;
   documents: Document[];
   applications: Application[];
   applicationSpecificData: {
@@ -298,7 +300,7 @@ export default function CandidateProfileClient({
 
   if (!data) return null;
 
-  const { profile, documents, applications: candidateApplications, applicationSpecificData, accountEmail, accountEmailVerified } = data;
+  const { profile, profilePictureUrl, documents, applications: candidateApplications, applicationSpecificData, accountEmail, accountEmailVerified } = data;
   const currentApplication = applicationId
     ? candidateApplications.find((a) => a.id === applicationId)
     : null;
@@ -329,9 +331,7 @@ export default function CandidateProfileClient({
         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-center gap-4">
-              <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-blue-50 text-[#1746D1] text-2xl font-bold">
-                {getInitials(profile.fullName)}
-              </div>
+              <Avatar src={profilePictureUrl} name={profile.fullName || undefined} size="xl" />
               <div className="min-w-0">
                 <h1 className="text-2xl font-bold text-[#0B1B3D] truncate">{profile.fullName || "Candidate"}</h1>
                 <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-[#64748B]">
