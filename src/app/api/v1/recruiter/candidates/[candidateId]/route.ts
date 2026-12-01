@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 
 import { getDb } from "@/src/lib/db";
 import {
@@ -12,10 +12,30 @@ import {
   jobQuestions,
   applicationStatusHistory,
   accounts,
+  recruiterProfiles,
 } from "@/src/lib/db/schema";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
+
+async function resolveNames(db: ReturnType<typeof getDb>, accountIds: string[]): Promise<Map<string, string | null>> {
+  if (accountIds.length === 0) return new Map();
+  const [candidateNames, recruiterNames] = await Promise.all([
+    db
+      .select({ accountId: candidateProfiles.accountId, fullName: candidateProfiles.fullName })
+      .from(candidateProfiles)
+      .where(or(...accountIds.map((id) => eq(candidateProfiles.accountId, id)))),
+    db
+      .select({ accountId: recruiterProfiles.accountId, fullName: recruiterProfiles.fullName })
+      .from(recruiterProfiles)
+      .where(or(...accountIds.map((id) => eq(recruiterProfiles.accountId, id)))),
+  ]);
+
+  const nameMap = new Map<string, string | null>();
+  for (const c of candidateNames) nameMap.set(c.accountId, c.fullName);
+  for (const r of recruiterNames) nameMap.set(r.accountId, r.fullName);
+  return nameMap;
+}
 
 export const GET = withCentralAuthErrors(async function GET(
   request: NextRequest,
@@ -220,7 +240,7 @@ export const GET = withCentralAuthErrors(async function GET(
         );
 
 
-      const statusHistory = await db
+      const statusHistoryRows = await db
         .select({
           id: applicationStatusHistory.id,
           oldStatus: applicationStatusHistory.oldStatus,
@@ -228,12 +248,18 @@ export const GET = withCentralAuthErrors(async function GET(
           changedBy: applicationStatusHistory.changedBy,
           note: applicationStatusHistory.note,
           createdAt: applicationStatusHistory.createdAt,
-          changedByName: accounts.fullName,
         })
         .from(applicationStatusHistory)
-        .leftJoin(accounts, eq(applicationStatusHistory.changedBy, accounts.id))
         .where(eq(applicationStatusHistory.applicationId, applicationId))
         .orderBy(desc(applicationStatusHistory.createdAt));
+
+      const changedByIds = [...new Set(statusHistoryRows.map((r) => r.changedBy))];
+      const nameMap = await resolveNames(db, changedByIds);
+
+      const statusHistory = statusHistoryRows.map((r) => ({
+        ...r,
+        changedByName: nameMap.get(r.changedBy) ?? null,
+      }));
 
 
       const applicationDocuments = await db
