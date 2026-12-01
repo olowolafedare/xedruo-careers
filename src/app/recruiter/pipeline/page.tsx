@@ -18,6 +18,8 @@ import {
 import { requireRecruiter } from "../_lib/context";
 import { ApplicationStage } from "@/src/components/recruiter/application-stage";
 import { Pagination } from "@/src/components/recruiter/pagination";
+import { Avatar } from "@/src/components/shared/avatar";
+import { createPrivateFileUrl } from "@/src/lib/storage/r2";
 
 const columns = [
   "submitted",
@@ -64,6 +66,7 @@ export default async function RecruiterPipelinePage({
         status: applications.status,
         appliedAt: applications.submittedAt,
         candidateName: candidateProfiles.fullName,
+        profilePictureKey: candidateProfiles.profilePictureKey,
         jobTitle: jobs.title,
         jobSlug: jobs.slug,
       })
@@ -91,16 +94,31 @@ export default async function RecruiterPipelinePage({
 
   const backUrl = `/recruiter/pipeline?page=${page}${shortlistedOnly ? "&stage=shortlisted" : ""}`;
 
+  // Generate profile picture URLs for all applications
+  const applicationsWithUrls = await Promise.all(
+    applicationRows.map(async (application) => {
+      let profilePictureUrl: string | null = null;
+      if (application.profilePictureKey) {
+        try {
+          profilePictureUrl = await createPrivateFileUrl(application.profilePictureKey);
+        } catch (error) {
+          console.error("Failed to generate profile picture URL:", error);
+        }
+      }
+      return { ...application, profilePictureUrl };
+    })
+  );
+
   const stageApplications = new Map<
     string,
-    typeof applicationRows
+    typeof applicationsWithUrls
   >();
 
   for (const stage of columns) {
     stageApplications.set(stage, []);
   }
 
-  for (const application of applicationRows) {
+  for (const application of applicationsWithUrls) {
     stageApplications.get(application.status)?.push(application);
   }
 
@@ -146,34 +164,39 @@ export default async function RecruiterPipelinePage({
                   </div>
 
                   <div className="space-y-2.5">
-                    {stageApps.map((application) => (
-                      <article
-                        key={application.id}
-                        className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs"
-                      >
-                        <Link
-                          href={`/recruiter/candidates/${application.candidateId}?applicationId=${application.id}&returnTo=${encodeURIComponent(backUrl)}`}
-                          className="text-sm font-bold text-[#0B1B3D] hover:text-[#1746D1] transition"
-                        >
-                          {application.candidateName || "Candidate"}
-                        </Link>
+                    {stageApps.map((application) => {
+                      const profilePictureUrl = application.profilePictureUrl;
 
-                        <Link
-                          href={`/recruiter/jobs/${application.jobSlug}`}
-                          className="mt-1 block truncate text-xs text-[#64748B] hover:text-[#1746D1]"
+                      return (
+                        <article
+                          key={application.id}
+                          className="rounded-xl border border-[#E2E8F0] bg-white p-3.5 shadow-xs"
                         >
-                          {application.jobTitle || "Job opening"}
-                        </Link>
+                          <Link
+                            href={`/recruiter/candidates/${application.candidateId}?applicationId=${application.id}&returnTo=${encodeURIComponent(backUrl)}`}
+                            className="flex items-center gap-2 text-sm font-bold text-[#0B1B3D] hover:text-[#1746D1] transition"
+                          >
+                            <Avatar src={profilePictureUrl} name={application.candidateName || undefined} size="xs" />
+                            {application.candidateName || "Candidate"}
+                          </Link>
 
-                        <div className="mt-3">
-                          <ApplicationStage
-                            id={application.id}
-                            status={application.status}
-                            canEdit={canEditApplications}
-                          />
-                        </div>
-                      </article>
-                    ))}
+                          <Link
+                            href={`/recruiter/jobs/${application.jobSlug}`}
+                            className="mt-1 block truncate text-xs text-[#64748B] hover:text-[#1746D1]"
+                          >
+                            {application.jobTitle || "Job opening"}
+                          </Link>
+
+                          <div className="mt-3">
+                            <ApplicationStage
+                              id={application.id}
+                              status={application.status}
+                              canEdit={canEditApplications}
+                            />
+                          </div>
+                        </article>
+                      );
+                    })}
 
                     {stageApps.length === 0 && (
                       <p className="rounded-xl px-3 py-5 text-center text-xs text-[#94A3B8]">
