@@ -18,6 +18,8 @@ import {
 import { requireRecruiter } from "../_lib/context";
 import { ApplicationStage } from "@/src/components/recruiter/application-stage";
 import { Pagination } from "@/src/components/recruiter/pagination";
+import { Avatar } from "@/src/components/shared/avatar";
+import { createPrivateFileUrl } from "@/src/lib/storage/r2";
 
 export default async function RecruiterApplicantsPage({
   searchParams,
@@ -47,6 +49,7 @@ export default async function RecruiterApplicantsPage({
         jobTitle: jobs.title,
         jobSlug: jobs.slug,
         fullName: candidateProfiles.fullName,
+        profilePictureKey: candidateProfiles.profilePictureKey,
       })
       .from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
@@ -72,6 +75,21 @@ export default async function RecruiterApplicantsPage({
 
   const backUrl = `/recruiter/applicants?page=${page}`;
 
+  // Generate profile picture URLs
+  const applicantsWithUrls = await Promise.all(
+    applicantRows.map(async (application) => {
+      let profilePictureUrl: string | null = null;
+      if (application.profilePictureKey) {
+        try {
+          profilePictureUrl = await createPrivateFileUrl(application.profilePictureKey);
+        } catch (error) {
+          console.error("Failed to generate profile picture URL:", error);
+        }
+      }
+      return { ...application, profilePictureUrl };
+    })
+  );
+
   return (
     <div className="space-y-7">
       <header>
@@ -92,9 +110,10 @@ export default async function RecruiterApplicantsPage({
           </div>
 
           <div className="divide-y divide-[#E2E8F0]">
-            {applicantRows.map((application) => {
+            {applicantsWithUrls.map((application) => {
               const fullName = application.fullName;
               const candidateId = application.candidateId;
+              const profilePictureUrl = application.profilePictureUrl;
               const profileUrl = `/recruiter/candidates/${candidateId}?applicationId=${application.id}&returnTo=${encodeURIComponent(backUrl)}`;
 
               return (
@@ -103,9 +122,7 @@ export default async function RecruiterApplicantsPage({
                   className="grid gap-3 px-6 py-5 transition hover:bg-slate-50/60 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_0.8fr_0.8fr] sm:items-center sm:gap-4"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-blue-50 text-sm font-bold text-[#1746D1]">
-                      {fullName?.charAt(0) || "C"}
-                    </span>
+                    <Avatar src={profilePictureUrl} name={fullName || undefined} size="sm" />
 
                     <div>
                       <Link href={profileUrl} className="text-sm font-bold text-[#0B1B3D] hover:text-[#1746D1] transition">
