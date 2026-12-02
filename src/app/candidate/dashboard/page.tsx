@@ -4,6 +4,8 @@ import { and, count, desc, eq, gt, ilike, or } from "drizzle-orm";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
 import { applications, candidateProfiles, companies, interviews, jobs, savedJobs } from "@/src/lib/db/schema";
+import { Avatar } from "@/src/components/shared/avatar";
+import { createPrivateFileUrl } from "@/src/lib/storage/r2";
 
 export const instant = false;
 
@@ -11,13 +13,29 @@ export default async function CandidateDashboardPage() {
   const { account } = await requireUser("/candidate/dashboard");
   const db = getDb();
   const [profileRows, applicationRows, savedRows, interviewRows, assessmentRows] = await Promise.all([
-    db.select({ onboardingCompleted: candidateProfiles.onboardingCompleted, state: candidateProfiles.state, country: candidateProfiles.country, workplacePreference: candidateProfiles.workplacePreference }).from(candidateProfiles).where(eq(candidateProfiles.accountId, account.id)).limit(1),
+    db.select({ 
+      onboardingCompleted: candidateProfiles.onboardingCompleted, 
+      state: candidateProfiles.state, 
+      country: candidateProfiles.country, 
+      workplacePreference: candidateProfiles.workplacePreference,
+      fullName: candidateProfiles.fullName,
+      profilePictureKey: candidateProfiles.profilePictureKey,
+    }).from(candidateProfiles).where(eq(candidateProfiles.accountId, account.id)).limit(1),
     db.select({ total: count() }).from(applications).where(eq(applications.candidateAccountId, account.id)),
     db.select({ total: count() }).from(savedJobs).where(eq(savedJobs.accountId, account.id)),
     db.select({ total: count() }).from(interviews).innerJoin(applications, eq(interviews.applicationId, applications.id)).where(and(eq(applications.candidateAccountId, account.id), eq(interviews.status, "scheduled"), gt(interviews.startsAt, new Date()))),
     db.select({ total: count() }).from(applications).where(and(eq(applications.candidateAccountId, account.id), eq(applications.status, "assessment"))),
   ]);
   const profile = profileRows[0];
+
+  let profilePictureUrl: string | null = null;
+  if (profile?.profilePictureKey) {
+    try {
+      profilePictureUrl = await createPrivateFileUrl(profile.profilePictureKey);
+    } catch (error) {
+      console.error("Failed to generate profile picture URL:", error);
+    }
+  }
   const locationConditions = [profile?.state, profile?.country].filter((value): value is string => Boolean(value?.trim())).map((value) => ilike(jobs.location, `%${value.replace(/[\\%_]/g, "\\$&")}%`));
   const recommendationConditions = [eq(jobs.status, "published"), gt(jobs.expiresAt, new Date())];
   if (locationConditions.length) recommendationConditions.push(or(...locationConditions)!);
@@ -46,10 +64,13 @@ export default async function CandidateDashboardPage() {
   return (
     <div className="space-y-8">
       <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">YOUR CAREER WORKSPACE</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0B1B3D] sm:text-4xl">Find your next opportunity</h1>
-          <p className="mt-2.5 max-w-xl text-sm leading-6 text-[#64748B]">Explore roles selected around your profile and stay on top of your progress</p>
+        <div className="flex items-center gap-4">
+          <Avatar src={profilePictureUrl} name={profile?.fullName || undefined} size="xl" />
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">YOUR CAREER WORKSPACE</p>
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0B1B3D] sm:text-4xl">Find your next opportunity</h1>
+            <p className="mt-2.5 max-w-xl text-sm leading-6 text-[#64748B]">Explore roles selected around your profile and stay on top of your progress</p>
+          </div>
         </div>
         <Link href="/candidate/jobs" className="inline-flex items-center justify-center gap-2 self-start rounded-xl bg-[#1746D1] px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] sm:self-auto">
           Explore all jobs <ArrowRight size={16} />
