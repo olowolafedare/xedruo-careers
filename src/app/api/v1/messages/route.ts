@@ -210,7 +210,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
         }
       }
 
-      const contactMap = new Map<string, { applicationId: string; jobTitle: string; accountId: string; name: string | null; email: string | null }>();
+      const contactMap = new Map<string, { applicationId: string; jobTitle: string; accountId: string; name: string | null; email: string | null; profilePictureUrl: string | null }>();
       for (const msg of messageRows) {
         const candidateId = msg.candidateAccountId;
         const key = `${msg.applicationId}:${candidateId}`;
