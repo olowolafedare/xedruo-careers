@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Avatar } from "@/src/components/shared/avatar";
 
-type Contact = { applicationId: string; jobTitle: string; accountId: string };
+type Contact = { applicationId: string; jobTitle: string; accountId: string; profilePictureUrl?: string | null };
 
 type Message = {
   id: string;
@@ -14,6 +15,8 @@ type Message = {
   createdAt: string;
   jobTitle: string;
   isOwnMessage: boolean;
+  senderName?: string | null;
+  senderProfilePictureUrl?: string | null;
 };
 
 export function MessagesInbox({ audience }: { audience: "candidate" | "employer" }) {
@@ -96,7 +99,10 @@ export function MessagesInbox({ audience }: { audience: "candidate" | "employer"
             return (
               <form key={key} onSubmit={(event) => void send(event, contact.applicationId, contact.accountId, key)} className="flex flex-col gap-3 rounded-2xl border border-slate-200 p-4 sm:flex-row sm:items-end">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold">{contact.jobTitle}</p>
+                  <div className="flex items-center gap-2">
+                    <Avatar src={contact.profilePictureUrl} name={contact.jobTitle} size="sm" />
+                    <p className="text-sm font-semibold">{contact.jobTitle}</p>
+                  </div>
                   <p className="mt-1 text-xs text-slate-500">Application conversation</p>
                   <textarea aria-label={"Message about " + contact.jobTitle} value={drafts[key] ?? ""} onChange={(event) => setDrafts((current) => ({ ...current, [key]: event.target.value }))} maxLength={5000} rows={2} placeholder="Write your first message…" className="mt-3 w-full resize-y rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500" />
                 </div>
@@ -124,8 +130,15 @@ export function MessagesInbox({ audience }: { audience: "candidate" | "employer"
             <div className="space-y-3 p-5">
               {messages.map((message) => (
                 <div key={message.id} className={message.isOwnMessage ? "ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-blue-600 px-4 py-3 text-white" : "mr-auto max-w-[88%] rounded-2xl rounded-bl-sm bg-slate-100 px-4 py-3 text-slate-900"}>
-                  <p className="whitespace-pre-wrap text-sm leading-6">{message.body}</p>
-                  <p className={message.isOwnMessage ? "mt-2 text-right text-[10px] text-blue-100" : "mt-2 text-[10px] text-slate-500"}>{new Date(message.createdAt).toLocaleString()}</p>
+                  <div className="flex items-start gap-2">
+                    {!message.isOwnMessage && (
+                      <Avatar src={message.senderProfilePictureUrl} name={message.senderName || undefined} size="xs" />
+                    )}
+                    <div className="flex-1">
+                      <p className="whitespace-pre-wrap text-sm leading-6">{message.body}</p>
+                      <p className={message.isOwnMessage ? "mt-2 text-right text-[10px] text-blue-100" : "mt-2 text-[10px] text-slate-500"}>{new Date(message.createdAt).toLocaleString()}</p>
+                    </div>
+                  </div>
                 </div>
               ))}
               <form onSubmit={(event) => void send(event, latest.applicationId, recipient, key)} className="flex flex-col gap-2 border-t border-slate-100 pt-4 sm:flex-row">
