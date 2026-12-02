@@ -14,6 +14,7 @@ import {
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
+import { createPrivateFileUrl } from "@/src/lib/storage/r2";
 
 async function resolveNames(db: ReturnType<typeof getDb>, accountIds: string[]): Promise<Map<string, string | null>> {
   if (accountIds.length === 0) return new Map();
@@ -74,18 +75,32 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           jobTitle: jobs.title,
           candidateAccountId: applications.candidateAccountId,
           senderEmail: accounts.email,
+          senderProfilePictureKey: candidateProfiles.profilePictureKey,
         })
         .from(messages)
         .innerJoin(applications, eq(messages.applicationId, applications.id))
         .innerJoin(jobs, eq(applications.jobId, jobs.id))
         .leftJoin(accounts, eq(messages.senderAccountId, accounts.id))
+        .leftJoin(candidateProfiles, eq(messages.senderAccountId, candidateProfiles.accountId))
         .where(and(eq(applications.candidateAccountId, auth.account.id), or(...applicationIds.map((id) => eq(messages.applicationId, id)))))
         .orderBy(desc(messages.createdAt));
 
       const senderAccountIds = [...new Set(messageRows.map((m) => m.senderAccountId))];
       const nameMap = await resolveNames(db, senderAccountIds);
 
-      // Build contacts (unique counterparts per application)
+      const senderPictureUrls = new Map<string, string | null>();
+      for (const row of messageRows) {
+        if (row.senderProfilePictureKey && !senderPictureUrls.has(row.senderAccountId)) {
+          try {
+            const url = await createPrivateFileUrl(row.senderProfilePictureKey);
+            senderPictureUrls.set(row.senderAccountId, url);
+          } catch {
+            senderPictureUrls.set(row.senderAccountId, null);
+          }
+        }
+      }
+
+
       const contactMap = new Map<string, { applicationId: string; jobTitle: string; accountId: string; name: string | null; email: string | null }>();
       for (const msg of messageRows) {
         const key = `${msg.applicationId}:${msg.senderAccountId === auth.account.id ? msg.recipientAccountId : msg.senderAccountId}`;
@@ -119,6 +134,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           jobTitle: m.jobTitle,
           isOwnMessage: m.senderAccountId === auth.account.id,
           senderName: nameMap.get(m.senderAccountId) ?? null,
+          senderProfilePictureUrl: senderPictureUrls.get(m.senderAccountId) ?? null,
         })),
         contacts: Array.from(contactMap.values()).map((c) => ({
           applicationId: c.applicationId,
@@ -127,7 +143,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
         })),
       });
     } else {
-      // Employer/recruiter view: get messages for their company's applications
+
       const [membership] = await db
         .select({ companyId: companyMemberships.companyId, role: companyMemberships.role })
         .from(companyMemberships)
@@ -169,35 +185,59 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           jobTitle: jobs.title,
           candidateAccountId: applications.candidateAccountId,
           senderEmail: accounts.email,
+          senderProfilePictureKey: candidateProfiles.profilePictureKey,
         })
         .from(messages)
         .innerJoin(applications, eq(messages.applicationId, applications.id))
         .innerJoin(jobs, eq(applications.jobId, jobs.id))
         .leftJoin(accounts, eq(messages.senderAccountId, accounts.id))
+        .leftJoin(candidateProfiles, eq(messages.senderAccountId, candidateProfiles.accountId))
         .where(or(...applicationIds.map((id) => eq(messages.applicationId, id))))
         .orderBy(desc(messages.createdAt));
 
       const senderAccountIds = [...new Set(messageRows.map((m) => m.senderAccountId))];
       const nameMap = await resolveNames(db, senderAccountIds);
 
-      // Build contacts (candidates per application)
+      const senderPictureUrls = new Map<string, string | null>();
+      for (const row of messageRows) {
+        if (row.senderProfilePictureKey && !senderPictureUrls.has(row.senderAccountId)) {
+          try {
+            const url = await createPrivateFileUrl(row.senderProfilePictureKey);
+            senderPictureUrls.set(row.senderAccountId, url);
+          } catch {
+            senderPictureUrls.set(row.senderAccountId, null);
+          }
+        }
+      }
+
       const contactMap = new Map<string, { applicationId: string; jobTitle: string; accountId: string; name: string | null; email: string | null }>();
       for (const msg of messageRows) {
         const candidateId = msg.candidateAccountId;
         const key = `${msg.applicationId}:${candidateId}`;
         if (!contactMap.has(key)) {
           const [candidate] = await db
-            .select({ fullName: candidateProfiles.fullName, email: accounts.email })
+            .select({ fullName: candidateProfiles.fullName, email: accounts.email, profilePictureKey: candidateProfiles.profilePictureKey })
             .from(candidateProfiles)
             .innerJoin(accounts, eq(candidateProfiles.accountId, accounts.id))
             .where(eq(candidateProfiles.accountId, candidateId))
             .limit(1);
+          
+          let profilePictureUrl: string | null = null;
+          if (candidate?.profilePictureKey) {
+            try {
+              profilePictureUrl = await createPrivateFileUrl(candidate.profilePictureKey);
+            } catch {
+              profilePictureUrl = null;
+            }
+          }
+
           contactMap.set(key, {
             applicationId: msg.applicationId,
             jobTitle: msg.jobTitle,
             accountId: candidateId,
             name: candidate?.fullName ?? null,
             email: candidate?.email ?? null,
+            profilePictureUrl,
           });
         }
       }
@@ -214,11 +254,13 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           jobTitle: m.jobTitle,
           isOwnMessage: m.senderAccountId === auth.account.id,
           senderName: nameMap.get(m.senderAccountId) ?? null,
+          senderProfilePictureUrl: senderPictureUrls.get(m.senderAccountId) ?? null,
         })),
         contacts: Array.from(contactMap.values()).map((c) => ({
           applicationId: c.applicationId,
           jobTitle: c.jobTitle,
           accountId: c.accountId,
+          profilePictureUrl: c.profilePictureUrl ?? null,
         })),
       });
     }
@@ -255,7 +297,6 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
 
     const db = getDb();
 
-    // Verify the application exists and the user has access to it
     const [application] = await db
       .select({
         id: applications.id,
@@ -275,14 +316,13 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
       );
     }
 
-    // Check authorization
+
     let authorized = false;
 
     if (application.candidateAccountId === auth.account.id) {
-      // Candidate can message employer team
+
       authorized = true;
     } else {
-      // Check if user is employer team member
       const [membership] = await db
         .select({ role: companyMemberships.role })
         .from(companyMemberships)
@@ -296,7 +336,6 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
         .limit(1);
 
       if (membership && ["owner", "admin", "hr_manager", "recruiter"].includes(membership.role)) {
-        // Employer can message candidate
         if (recipientAccountId === application.candidateAccountId) {
           authorized = true;
         }
@@ -310,9 +349,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
       );
     }
 
-    // Verify recipient is valid (either the candidate or an employer team member)
     if (application.candidateAccountId === auth.account.id) {
-      // Candidate sending to employer - verify recipient is on the company team
       const [recipientMembership] = await db
         .select({ role: companyMemberships.role })
         .from(companyMemberships)
@@ -332,7 +369,6 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
         );
       }
     } else {
-      // Employer sending to candidate - verify recipient is the candidate
       if (recipientAccountId !== application.candidateAccountId) {
         return NextResponse.json(
           { error: "Invalid recipient" },
