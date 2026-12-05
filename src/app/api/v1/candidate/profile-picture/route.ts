@@ -14,6 +14,7 @@ import {
 } from "@/src/lib/storage/r2";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const PROFILE_PICTURE_FIELD = "profilePicture";
 
 const ALLOWED_TYPES = {
   jpeg: {
@@ -35,6 +36,15 @@ const ALLOWED_TYPES = {
 } as const;
 
 type ImageExtension = keyof typeof ALLOWED_TYPES;
+type ImageValidationResult =
+  | { extension: ImageExtension }
+  | {
+      error: string;
+      reason:
+        | "unsupported_file_extension"
+        | "file_mime_extension_mismatch"
+        | "file_exceeds_size_limit";
+    };
 
 type SafeUploadError = {
   name: string;
@@ -103,23 +113,45 @@ function getSafeUploadError(error: unknown): SafeUploadError {
   };
 }
 
-function validateImageFile(file: File): { extension: ImageExtension } | { error: string } {
+function validateImageFile(file: File): ImageValidationResult {
   const extension = file.name.split(".").pop()?.toLowerCase() as ImageExtension | undefined;
 
   if (!extension || !(extension in ALLOWED_TYPES)) {
-    return { error: "Invalid file type. Only JPEG, PNG, and WebP images are allowed." };
+    return {
+      error: "Invalid file type. Only JPEG, PNG, and WebP images are allowed.",
+      reason: "unsupported_file_extension",
+    };
   }
 
   const allowedType = ALLOWED_TYPES[extension];
   if (file.type !== allowedType.mime) {
-    return { error: "File type does not match extension. Please upload a valid image file." };
+    return {
+      error: "File type does not match extension. Please upload a valid image file.",
+      reason: "file_mime_extension_mismatch",
+    };
   }
 
   if (file.size > MAX_FILE_SIZE) {
-    return { error: "File size exceeds 5 MB limit." };
+    return {
+      error: "File size exceeds 5 MB limit.",
+      reason: "file_exceeds_size_limit",
+    };
   }
 
   return { extension };
+}
+
+function rejectUpload(
+  reason: string,
+  error: string,
+  metadata: Record<string, string | number | boolean | null> = {},
+) {
+  console.warn("Candidate profile picture upload rejected", {
+    reason,
+    ...metadata,
+  });
+
+  return NextResponse.json({ error, code: reason }, { status: 400 });
 }
 
 async function generateObjectKey(accountId: string, extension: ImageExtension): Promise<string> {
@@ -199,28 +231,38 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
     }
 
     const contentType = request.headers.get("content-type");
-    if (!contentType?.includes("multipart/form-data")) {
-      return NextResponse.json(
-        { error: "Content-Type must be multipart/form-data" },
-        { status: 400 },
+    const mediaType = contentType?.split(";", 1)[0].trim().toLowerCase() ?? null;
+    if (mediaType !== "multipart/form-data") {
+      return rejectUpload(
+        "invalid_multipart_content_type",
+        "Content-Type must be multipart/form-data",
+        { mediaType: mediaType?.slice(0, 100) ?? null },
       );
     }
 
     const formData = await request.formData();
-    const file = formData.get("profilePicture") as File | null;
+    const uploadedValue = formData.get(PROFILE_PICTURE_FIELD);
 
-    if (!file) {
-      return NextResponse.json(
-        { error: "No file provided. Use field name 'profilePicture'." },
-        { status: 400 },
+    if (!(uploadedValue instanceof File)) {
+      return rejectUpload(
+        "missing_or_non_file_profile_picture_field",
+        `No file provided. Use field name '${PROFILE_PICTURE_FIELD}'.`,
+        {
+          expectedFieldPresent: formData.has(PROFILE_PICTURE_FIELD),
+          receivedValueType:
+            uploadedValue === null ? "missing" : typeof uploadedValue,
+        },
       );
     }
 
+    const file = uploadedValue;
     const validation = validateImageFile(file);
     if ("error" in validation) {
-      return NextResponse.json(
-        { error: validation.error },
-        { status: 400 },
+      return rejectUpload(validation.reason, validation.error, {
+        extensionSupported: validation.reason !== "unsupported_file_extension",
+        mimeType: file.type.slice(0, 100),
+        sizeBytes: file.size,
+        maxSizeBytes: MAX_FILE_SIZE,
       );
     }
 
