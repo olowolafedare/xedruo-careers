@@ -18,7 +18,6 @@ import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
 import {
-  createPrivateFileUrl,
   createProfilePictureUrl,
 } from "@/src/lib/storage/r2";
 
