@@ -8,9 +8,9 @@ import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
 import {
-  uploadPrivateFile,
-  createPrivateFileUrl,
-  deletePrivateFile,
+  uploadProfilePicture,
+  createProfilePictureUrl,
+  deleteProfilePicture,
 } from "@/src/lib/storage/r2";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -137,7 +137,7 @@ async function deleteExistingPicture(db: ReturnType<typeof getDb>, accountId: st
 
   if (profile?.profilePictureKey) {
     try {
-      await deletePrivateFile(profile.profilePictureKey);
+      await deleteProfilePicture(profile.profilePictureKey);
     } catch (error) {
       console.error("Failed to delete existing profile picture:", error);
     }
@@ -170,7 +170,7 @@ export const GET = withCentralAuthErrors(async function GET() {
       });
     }
 
-    const url = await createPrivateFileUrl(profile.profilePictureKey);
+    const url = await createProfilePictureUrl(profile.profilePictureKey);
 
     return NextResponse.json({
       success: true,
@@ -230,7 +230,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
 
     await deleteExistingPicture(getDb(), auth.account.id);
 
-    await uploadPrivateFile({
+    await uploadProfilePicture({
       key: objectKey,
       body: buffer,
       contentType: file.type,
@@ -247,7 +247,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
       })
       .where(eq(candidateProfiles.accountId, auth.account.id));
 
-    const url = await createPrivateFileUrl(objectKey);
+    const url = await createProfilePictureUrl(objectKey);
 
     return NextResponse.json({
       success: true,
@@ -292,7 +292,7 @@ export const DELETE = withCentralAuthErrors(async function DELETE() {
     }
 
     try {
-      await deletePrivateFile(profile.profilePictureKey);
+      await deleteProfilePicture(profile.profilePictureKey);
     } catch (error) {
       console.error("Failed to delete profile picture from R2:", error);
     }
