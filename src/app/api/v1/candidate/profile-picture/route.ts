@@ -263,7 +263,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
         mimeType: file.type.slice(0, 100),
         sizeBytes: file.size,
         maxSizeBytes: MAX_FILE_SIZE,
-      );
+      });
     }
 
     const { extension } = validation;
