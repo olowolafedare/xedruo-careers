@@ -132,7 +132,7 @@ const statusOrder = [
 
 function formatDate(dateString: string | null | undefined) {
   if (!dateString) return "Not available";
-  return new Date(dateString).toLocaleDateString("en", {
+  return new Date(dateString).toLocaleString("en", {
     dateStyle: "medium",
     timeStyle: "short",
   });
