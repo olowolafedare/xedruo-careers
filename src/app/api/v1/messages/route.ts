@@ -14,7 +14,7 @@ import {
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
-import { createPrivateFileUrl } from "@/src/lib/storage/r2";
+import { createProfilePictureUrl } from "@/src/lib/storage/r2";
 
 async function resolveNames(db: ReturnType<typeof getDb>, accountIds: string[]): Promise<Map<string, string | null>> {
   if (accountIds.length === 0) return new Map();
@@ -92,7 +92,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
       for (const row of messageRows) {
         if (row.senderProfilePictureKey && !senderPictureUrls.has(row.senderAccountId)) {
           try {
-            const url = await createPrivateFileUrl(row.senderProfilePictureKey);
+            const url = await createProfilePictureUrl(row.senderProfilePictureKey);
             senderPictureUrls.set(row.senderAccountId, url);
           } catch {
             senderPictureUrls.set(row.senderAccountId, null);
@@ -202,7 +202,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
       for (const row of messageRows) {
         if (row.senderProfilePictureKey && !senderPictureUrls.has(row.senderAccountId)) {
           try {
-            const url = await createPrivateFileUrl(row.senderProfilePictureKey);
+            const url = await createProfilePictureUrl(row.senderProfilePictureKey);
             senderPictureUrls.set(row.senderAccountId, url);
           } catch {
             senderPictureUrls.set(row.senderAccountId, null);
@@ -225,7 +225,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           let profilePictureUrl: string | null = null;
           if (candidate?.profilePictureKey) {
             try {
-              profilePictureUrl = await createPrivateFileUrl(candidate.profilePictureKey);
+              profilePictureUrl = await createProfilePictureUrl(candidate.profilePictureKey);
             } catch {
               profilePictureUrl = null;
             }
