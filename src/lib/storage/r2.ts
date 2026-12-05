@@ -12,19 +12,28 @@ const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 const accessKeyId = process.env.R2_ACCESS_KEY_ID;
 const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
 const bucketName = process.env.R2_BUCKET_NAME;
+const profilePicturesBucketName = "hireuo-profiles";
 
-function getR2Config() {
-  if (!accountId || !accessKeyId || !secretAccessKey || !bucketName) {
+function getR2Credentials() {
+  if (!accountId || !accessKeyId || !secretAccessKey) {
     throw new Error("Cloudflare R2 environment variables are incomplete.");
   }
 
-  return { accountId, accessKeyId, secretAccessKey, bucketName };
+  return { accountId, accessKeyId, secretAccessKey };
+}
+
+function getDefaultBucketName() {
+  if (!bucketName) {
+    throw new Error("R2_BUCKET_NAME is not configured.");
+  }
+
+  return bucketName;
 }
 
 let client: S3Client | undefined;
 
 function getClient() {
-  const config = getR2Config();
+  const config = getR2Credentials();
 
   if (!client) {
     client = new S3Client({
@@ -40,16 +49,14 @@ function getClient() {
   return client;
 }
 
-export async function uploadPrivateFile(input: {
+async function uploadFile(bucketName: string, input: {
   key: string;
   body: Buffer;
   contentType: string;
 }) {
-  const config = getR2Config();
-
   await getClient().send(
     new PutObjectCommand({
-      Bucket: config.bucketName,
+      Bucket: bucketName,
       Key: input.key,
       Body: input.body,
       ContentType: input.contentType,
@@ -57,26 +64,54 @@ export async function uploadPrivateFile(input: {
   );
 }
 
-export async function createPrivateFileUrl(key: string) {
-  const config = getR2Config();
-
+async function createFileUrl(bucketName: string, key: string) {
   return getSignedUrl(
     getClient(),
     new GetObjectCommand({
-      Bucket: config.bucketName,
+      Bucket: bucketName,
       Key: key,
     }),
     { expiresIn: 300 },
   );
 }
 
-export async function deletePrivateFile(key: string) {
-  const config = getR2Config();
-
+async function deleteFile(bucketName: string, key: string) {
   await getClient().send(
     new DeleteObjectCommand({
-      Bucket: config.bucketName,
+      Bucket: bucketName,
       Key: key,
     }),
   );
+}
+
+export async function uploadPrivateFile(input: {
+  key: string;
+  body: Buffer;
+  contentType: string;
+}) {
+  return uploadFile(getDefaultBucketName(), input);
+}
+
+export async function createPrivateFileUrl(key: string) {
+  return createFileUrl(getDefaultBucketName(), key);
+}
+
+export async function deletePrivateFile(key: string) {
+  return deleteFile(getDefaultBucketName(), key);
+}
+
+export async function uploadProfilePicture(input: {
+  key: string;
+  body: Buffer;
+  contentType: string;
+}) {
+  return uploadFile(profilePicturesBucketName, input);
+}
+
+export async function createProfilePictureUrl(key: string) {
+  return createFileUrl(profilePicturesBucketName, key);
+}
+
+export async function deleteProfilePicture(key: string) {
+  return deleteFile(profilePicturesBucketName, key);
 }
