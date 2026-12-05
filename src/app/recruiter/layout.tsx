@@ -37,7 +37,7 @@ export default async function RecruiterLayout({
   const canManage = true;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFF] text-[#0B1B3D]">
+    <div className="workspace-shell min-h-screen bg-[#F8FAFF] text-[#0B1B3D]">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-[#E2E8F0] bg-white px-5 py-6 lg:flex">
         <Link href="/" className="flex items-center gap-3 px-2">
           <span className="grid size-10 place-items-center rounded-2xl bg-[#1746D1] text-lg font-black text-white shadow-xs">
