@@ -392,7 +392,11 @@ export default function CandidateProfilePage() {
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="sr-only"
-                    onChange={() => {}}
+                    onChange={(event) => {
+                      if (event.currentTarget.files?.length) {
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
                     disabled={uploadingPicture}
                   />
                 </label>
