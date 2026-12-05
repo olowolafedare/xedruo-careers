@@ -5,7 +5,7 @@ import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
 import { applications, candidateProfiles, companies, interviews, jobs, savedJobs } from "@/src/lib/db/schema";
 import { Avatar } from "@/src/components/shared/avatar";
-import { createPrivateFileUrl } from "@/src/lib/storage/r2";
+import { createProfilePictureUrl } from "@/src/lib/storage/r2";
 
 export const instant = false;
 
@@ -31,7 +31,7 @@ export default async function CandidateDashboardPage() {
   let profilePictureUrl: string | null = null;
   if (profile?.profilePictureKey) {
     try {
-      profilePictureUrl = await createPrivateFileUrl(profile.profilePictureKey);
+      profilePictureUrl = await createProfilePictureUrl(profile.profilePictureKey);
     } catch (error) {
       console.error("Failed to generate profile picture URL:", error);
     }
