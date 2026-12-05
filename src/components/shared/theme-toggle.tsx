@@ -1,10 +1,33 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 
+function subscribeToTheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  return () => observer.disconnect();
+}
+
+function getThemeSnapshot() {
+  return document.documentElement.classList.contains("dark");
+}
+
+function getServerThemeSnapshot() {
+  return false;
+}
+
 export default function ThemeToggle() {
-  function toggleTheme(event: MouseEvent<HTMLButtonElement>) {
+  const isDark = useSyncExternalStore(
+    subscribeToTheme,
+    getThemeSnapshot,
+    getServerThemeSnapshot,
+  );
+
+  function toggleTheme() {
     const nextIsDark = !document.documentElement.classList.contains("dark");
     document.documentElement.classList.toggle("dark", nextIsDark);
     try {
@@ -12,16 +35,15 @@ export default function ThemeToggle() {
     } catch {
       // The theme still changes for this page if storage is unavailable.
     }
-    event.currentTarget.setAttribute("aria-label", `Switch to ${nextIsDark ? "light" : "dark"} mode`);
-    event.currentTarget.setAttribute("title", `Switch to ${nextIsDark ? "light" : "dark"} mode`);
   }
 
   return (
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label="Switch to dark mode"
-      title="Switch to dark mode"
+      aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
+      aria-pressed={isDark}
+      title={`Switch to ${isDark ? "light" : "dark"} mode`}
       className="theme-toggle-control focus-visible:ring-2 focus-visible:ring-blue-600"
     >
       <Moon className="theme-toggle-moon" size={19} aria-hidden="true" />
