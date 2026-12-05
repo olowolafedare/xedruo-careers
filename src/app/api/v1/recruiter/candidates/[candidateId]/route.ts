@@ -19,6 +19,7 @@ import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
 import {
   createPrivateFileUrl,
+  createProfilePictureUrl,
 } from "@/src/lib/storage/r2";
 
 async function resolveNames(db: ReturnType<typeof getDb>, accountIds: string[]): Promise<Map<string, string | null>> {
@@ -294,7 +295,7 @@ export const GET = withCentralAuthErrors(async function GET(
     let profilePictureUrl: string | null = null;
     if (profile.profilePictureKey) {
       try {
-        profilePictureUrl = await createPrivateFileUrl(profile.profilePictureKey);
+        profilePictureUrl = await createProfilePictureUrl(profile.profilePictureKey);
       } catch (error) {
         console.error("Failed to generate profile picture URL:", error);
       }
