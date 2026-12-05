@@ -101,6 +101,7 @@ interface CandidateProfileData {
     statusHistory: StatusHistory[];
     applicationDocuments: Document[];
   } | null;
+  isPrivate?: boolean;
   accountEmail: string | null;
   accountEmailVerified: boolean;
 }
@@ -301,6 +302,7 @@ export default function CandidateProfileClient({
   if (!data) return null;
 
   const { profile, profilePictureUrl, documents, applications: candidateApplications, applicationSpecificData, accountEmail, accountEmailVerified } = data;
+  const isPrivate = data.isPrivate ?? !profile.discoverable;
   const currentApplication = applicationId
     ? candidateApplications.find((a) => a.id === applicationId)
     : null;
@@ -326,6 +328,26 @@ export default function CandidateProfileClient({
         </div>
       )}
 
+      {isPrivate && (
+        <section className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <div className="flex items-start gap-3">
+            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-amber-600">
+              <Eye size={18} />
+            </div>
+            <div>
+              <p className="font-bold text-amber-900">
+                This candidate keeps their profile private
+              </p>
+              <p className="mt-1 text-sm leading-6 text-amber-800">
+                They have switched off employer discovery, so their profile details and
+                contact information are hidden. You can still review the application they
+                submitted to your role below.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
       <div className="space-y-6">
         {/* Profile Header */}
         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
@@ -334,26 +356,31 @@ export default function CandidateProfileClient({
               <Avatar src={profilePictureUrl} name={profile.fullName || undefined} size="xl" />
               <div className="min-w-0">
                 <h1 className="text-2xl font-bold text-[#0B1B3D] truncate">{profile.fullName || "Candidate"}</h1>
+                {isPrivate && (
+                  <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-700">
+                    <Eye size={12} /> Private profile
+                  </span>
+                )}
                 <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-[#64748B]">
-                  {profile.country && (
+                  {!isPrivate && profile.country && (
                     <span className="flex items-center gap-1">
                       <MapPin size={14} />
                       {profile.state ? `${profile.state}, ${profile.country}` : profile.country}
                     </span>
                   )}
-                  {profile.yearsExperience !== null && (
+                  {!isPrivate && profile.yearsExperience !== null && (
                     <span className="flex items-center gap-1">
                       <Briefcase size={14} />
                       {profile.yearsExperience} year{profile.yearsExperience !== 1 ? "s" : ""} experience
                     </span>
                   )}
-                  {accountEmail && accountEmailVerified && (
+                  {!isPrivate && accountEmail && accountEmailVerified && (
                     <span className="flex items-center gap-1">
                       <Mail size={14} />
                       {accountEmail}
                     </span>
                   )}
-                  {profile.phone && (
+                  {!isPrivate && profile.phone && (
                     <span className="flex items-center gap-1">
                       <Phone size={14} />
                       {profile.phone}
@@ -392,7 +419,7 @@ export default function CandidateProfileClient({
             </div>
           </div>
 
-          {profile.workplacePreference && (
+          {!isPrivate && profile.workplacePreference && (
             <div className="mt-4 pt-4 border-t border-[#E2E8F0] flex flex-wrap gap-2 text-sm">
               <span className="text-[#64748B]">Preferences:</span>
               <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[#1746D1] font-medium">
@@ -556,6 +583,7 @@ export default function CandidateProfileClient({
             )}
 
             {/* Candidate Profile Sections */}
+            {!isPrivate && (
             <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
               <h2 className="text-lg font-bold text-[#0B1B3D] flex items-center gap-2">
                 <FileText size={20} className="text-[#1746D1]" />
@@ -600,9 +628,10 @@ export default function CandidateProfileClient({
                 </div>
               </div>
             </section>
+            )}
 
             {/* Documents */}
-            {documents.length > 0 && (
+            {!isPrivate && documents.length > 0 && (
               <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
                 <h2 className="text-lg font-bold text-[#0B1B3D] flex items-center gap-2">
                   <FileText size={20} className="text-[#1746D1]" />
