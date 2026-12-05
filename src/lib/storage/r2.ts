@@ -64,12 +64,30 @@ async function uploadFile(bucketName: string, input: {
   );
 }
 
-async function createFileUrl(bucketName: string, key: string) {
+function buildContentDisposition(fileName: string) {
+  const fallback = fileName
+    .replace(/[^\x20-\x7E]/g, "_")
+    .replace(/["\\]/g, "_");
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
+async function createFileUrl(
+  bucketName: string,
+  key: string,
+  options?: { downloadName?: string },
+) {
   return getSignedUrl(
     getClient(),
     new GetObjectCommand({
       Bucket: bucketName,
       Key: key,
+      ...(options?.downloadName
+        ? {
+            ResponseContentDisposition: buildContentDisposition(
+              options.downloadName,
+            ),
+          }
+        : {}),
     }),
     { expiresIn: 300 },
   );
@@ -92,8 +110,11 @@ export async function uploadPrivateFile(input: {
   return uploadFile(getDefaultBucketName(), input);
 }
 
-export async function createPrivateFileUrl(key: string) {
-  return createFileUrl(getDefaultBucketName(), key);
+export async function createPrivateFileUrl(
+  key: string,
+  options?: { downloadName?: string },
+) {
+  return createFileUrl(getDefaultBucketName(), key, options);
 }
 
 export async function deletePrivateFile(key: string) {
