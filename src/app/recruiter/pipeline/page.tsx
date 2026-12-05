@@ -19,7 +19,7 @@ import { requireRecruiter } from "../_lib/context";
 import { ApplicationStage } from "@/src/components/recruiter/application-stage";
 import { Pagination } from "@/src/components/recruiter/pagination";
 import { Avatar } from "@/src/components/shared/avatar";
-import { createPrivateFileUrl } from "@/src/lib/storage/r2";
+import { createProfilePictureUrl } from "@/src/lib/storage/r2";
 
 const columns = [
   "submitted",
@@ -100,7 +100,7 @@ export default async function RecruiterPipelinePage({
       let profilePictureUrl: string | null = null;
       if (application.profilePictureKey) {
         try {
-          profilePictureUrl = await createPrivateFileUrl(application.profilePictureKey);
+          profilePictureUrl = await createProfilePictureUrl(application.profilePictureKey);
         } catch (error) {
           console.error("Failed to generate profile picture URL:", error);
         }
