@@ -32,6 +32,10 @@
     {
       "binding": "NEXT_INC_CACHE_R2_BUCKET",
       "bucket_name": "xedruo-careers-opennext-cache"
+    },
+    {
+      "binding": "PROFILE_IMAGES_BUCKET",
+      "bucket_name": "hireuo-profiles"
     }
   ],
   "images": {
