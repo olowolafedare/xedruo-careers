@@ -46,6 +46,17 @@ type ImageValidationResult =
         | "file_exceeds_size_limit";
     };
 
+function getSafeMediaType(value: string | null): string | null {
+  if (!value) return null;
+
+  const mediaType = value.split(";", 1)[0].trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9!#$&^_.+-]{0,49}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,49}$/.test(
+    mediaType,
+  )
+    ? mediaType
+    : "invalid";
+}
+
 type SafeUploadError = {
   name: string;
   message: string;
@@ -230,8 +241,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
       );
     }
 
-    const contentType = request.headers.get("content-type");
-    const mediaType = contentType?.split(";", 1)[0].trim().toLowerCase() ?? null;
+    const mediaType = getSafeMediaType(request.headers.get("content-type"));
     if (mediaType !== "multipart/form-data") {
       return rejectUpload(
         "invalid_multipart_content_type",
@@ -260,7 +270,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
     if ("error" in validation) {
       return rejectUpload(validation.reason, validation.error, {
         extensionSupported: validation.reason !== "unsupported_file_extension",
-        mimeType: file.type.slice(0, 100),
+        mimeType: getSafeMediaType(file.type),
         sizeBytes: file.size,
         maxSizeBytes: MAX_FILE_SIZE,
       });
