@@ -195,8 +195,8 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
         .where(or(...applicationIds.map((id) => eq(messages.applicationId, id))))
         .orderBy(desc(messages.createdAt));
 
-      const senderAccountIds = [...new Set(messageRows.map((m) => m.senderAccountId))];
-      const nameMap = await resolveNames(db, senderAccountIds);
+      const accountIds = [...new Set(messageRows.flatMap((m) => [m.senderAccountId, m.candidateAccountId]))];
+      const nameMap = await resolveNames(db, accountIds);
 
       const senderPictureUrls = new Map<string, string | null>();
       for (const row of messageRows) {
@@ -252,6 +252,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           body: m.body,
           createdAt: m.createdAt,
           jobTitle: m.jobTitle,
+          candidateName: nameMap.get(m.candidateAccountId) ?? null,
           isOwnMessage: m.senderAccountId === auth.account.id,
           senderName: nameMap.get(m.senderAccountId) ?? null,
           senderProfilePictureUrl: senderPictureUrls.get(m.senderAccountId) ?? null,
@@ -260,6 +261,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           applicationId: c.applicationId,
           jobTitle: c.jobTitle,
           accountId: c.accountId,
+          name: c.name,
           profilePictureUrl: c.profilePictureUrl ?? null,
         })),
       });
