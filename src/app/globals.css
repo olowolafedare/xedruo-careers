@@ -367,6 +367,30 @@ html.dark [class~="border-blue-100"] {
   border-color: #1e293b !important;
 }
 
+html.dark .workspace-shell [class*="bg-[#F8FAFF]"],
+html.dark .workspace-shell [class*="bg-[#F2F6FE]"],
+html.dark .workspace-shell [class~="bg-blue-50"],
+html.dark .workspace-shell [class~="bg-blue-50/70"] {
+  background-color: #162032 !important;
+}
+html.dark .workspace-shell [class~="bg-white/95"] {
+  background-color: rgb(15 23 42 / 95%) !important;
+}
+html.dark .workspace-shell [class*="text-[#0B1B3D]"],
+html.dark .workspace-shell [class*="text-[#475569]"] {
+  color: #f1f5f9 !important;
+}
+html.dark .workspace-shell [class*="text-[#64748B]"] {
+  color: #94a3b8 !important;
+}
+html.dark .workspace-shell [class*="border-[#E2E8F0]"],
+html.dark .workspace-shell [class~="border-blue-100"] {
+  border-color: #1e293b !important;
+}
+html.dark .workspace-shell [class~="focus:bg-white"]:focus {
+  background-color: #0f172a !important;
+}
+
 /* The landing page is a fixed, light brand experience. Keep its
    surfaces and form fields on-brand even when the app is in dark mode. */
 .landing-page {
