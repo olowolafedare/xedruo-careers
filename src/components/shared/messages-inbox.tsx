@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Avatar } from "@/src/components/shared/avatar";
 
-type Contact = { applicationId: string; jobTitle: string; accountId: string; profilePictureUrl?: string | null };
+type Contact = { applicationId: string; jobTitle: string; accountId: string; name?: string | null; profilePictureUrl?: string | null };
 
 type Message = {
   id: string;
@@ -14,6 +14,7 @@ type Message = {
   body: string;
   createdAt: string;
   jobTitle: string;
+  candidateName?: string | null;
   isOwnMessage: boolean;
   senderName?: string | null;
   senderProfilePictureUrl?: string | null;
@@ -100,8 +101,8 @@ export function MessagesInbox({ audience }: { audience: "candidate" | "employer"
               <form key={key} onSubmit={(event) => void send(event, contact.applicationId, contact.accountId, key)} className="flex flex-col gap-3 rounded-2xl border border-slate-200 p-4 sm:flex-row sm:items-end">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <Avatar src={contact.profilePictureUrl} name={contact.jobTitle} size="sm" />
-                    <p className="text-sm font-semibold">{contact.jobTitle}</p>
+                    <Avatar src={contact.profilePictureUrl} name={audience === "employer" ? contact.name || contact.jobTitle : contact.jobTitle} size="sm" />
+                    <p className="text-sm font-semibold">{audience === "employer" && contact.name ? `${contact.name} · ` : ""}{contact.jobTitle}</p>
                   </div>
                   <p className="mt-1 text-xs text-slate-500">Application conversation</p>
                   <textarea aria-label={"Message about " + contact.jobTitle} value={drafts[key] ?? ""} onChange={(event) => setDrafts((current) => ({ ...current, [key]: event.target.value }))} maxLength={5000} rows={2} placeholder="Write your first message…" className="mt-3 w-full resize-y rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500" />
@@ -124,7 +125,7 @@ export function MessagesInbox({ audience }: { audience: "candidate" | "employer"
         return (
           <section key={key} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="border-b border-slate-100 bg-slate-50 px-5 py-4">
-              <h2 className="font-semibold">{latest.jobTitle}</h2>
+              <h2 className="font-semibold">{audience === "employer" && latest.candidateName ? `${latest.candidateName} · ` : ""}{latest.jobTitle}</h2>
               <p className="mt-1 text-xs text-slate-500">Application conversation · {messages.length} message{messages.length === 1 ? "" : "s"}</p>
             </div>
             <div className="space-y-3 p-5">
