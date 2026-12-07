@@ -94,9 +94,27 @@ function getSafeUploadError(error: unknown): SafeUploadError {
       ? (originalCause as Record<string, unknown>)
       : null;
 
+  const awsMetadata =
+    value.$metadata && typeof value.$metadata === "object"
+      ? (value.$metadata as Record<string, unknown>)
+      : null;
+  const code =
+    typeof value.Code === "string"
+      ? value.Code
+      : typeof value.code === "string"
+        ? value.code
+        : undefined;
+
   return {
     name: error instanceof Error ? error.name : "UnknownError",
     message,
+    ...(code ? { code } : {}),
+    ...(awsMetadata && typeof awsMetadata.httpStatusCode === "number"
+      ? { statusCode: awsMetadata.httpStatusCode }
+      : {}),
+    ...(awsMetadata && typeof awsMetadata.requestId === "string"
+      ? { requestId: awsMetadata.requestId }
+      : {}),
     ...(originalCause !== undefined
       ? {
           cause: {
@@ -171,20 +189,17 @@ async function generateObjectKey(accountId: string, extension: ImageExtension): 
   return `candidate-pictures/${accountId}/${timestamp}-${uuid}.${extension}`;
 }
 
-async function deleteExistingPicture(db: ReturnType<typeof getDb>, accountId: string): Promise<void> {
+async function getExistingPictureKey(
+  db: ReturnType<typeof getDb>,
+  accountId: string,
+): Promise<string | null> {
   const [profile] = await db
     .select({ profilePictureKey: candidateProfiles.profilePictureKey })
     .from(candidateProfiles)
     .where(eq(candidateProfiles.accountId, accountId))
     .limit(1);
 
-  if (profile?.profilePictureKey) {
-    try {
-      await deleteProfilePicture(profile.profilePictureKey);
-    } catch (error) {
-      console.error("Failed to delete existing profile picture:", error);
-    }
-  }
+  return profile?.profilePictureKey ?? null;
 }
 
 export const GET = withCentralAuthErrors(async function GET() {
@@ -230,7 +245,23 @@ export const GET = withCentralAuthErrors(async function GET() {
   }
 });
 
+type UploadStage =
+  | "authenticate"
+  | "parse_form"
+  | "store_object"
+  | "save_profile"
+  | "sign_url";
+
+const STAGE_MESSAGES: Record<UploadStage, string> = {
+  authenticate: "We couldn't verify your session. Please sign in again.",
+  parse_form: "We couldn't read the uploaded file. Please try again.",
+  store_object: "We couldn't store your picture. Please try again shortly.",
+  save_profile: "Your picture was stored but we couldn't save it to your profile. Please try again.",
+  sign_url: "Your picture was saved but we couldn't display it yet. Refresh the page to see it.",
+};
+
 export const POST = withCentralAuthErrors(async function POST(request: NextRequest) {
+  let stage: UploadStage = "authenticate";
   try {
     const auth = await requireApiUser();
 
@@ -250,6 +281,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
       );
     }
 
+    stage = "parse_form";
     const formData = await request.formData();
     const uploadedValue = formData.get(PROFILE_PICTURE_FIELD);
 
@@ -280,38 +312,55 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
     const buffer = Buffer.from(await file.arrayBuffer());
     const objectKey = await generateObjectKey(auth.account.id, extension);
 
-    await deleteExistingPicture(getDb(), auth.account.id);
+    const db = getDb();
 
+    // Store the new picture first, so a failed upload never leaves the profile
+    // pointing at a picture that has already been deleted.
+    stage = "store_object";
     await uploadProfilePicture({
       key: objectKey,
       body: buffer,
       contentType: file.type,
     });
 
-    const db = getDb();
-    const now = new Date();
-
+    stage = "save_profile";
+    const previousKey = await getExistingPictureKey(db, auth.account.id);
     await db
       .update(candidateProfiles)
       .set({
         profilePictureKey: objectKey,
-        updatedAt: now,
+        updatedAt: new Date(),
       })
       .where(eq(candidateProfiles.accountId, auth.account.id));
 
+    if (previousKey && previousKey !== objectKey) {
+      try {
+        await deleteProfilePicture(previousKey);
+      } catch (error) {
+        console.error("Failed to delete previous profile picture:", getSafeUploadError(error));
+      }
+    }
+
+    stage = "sign_url";
     const url = await createProfilePictureUrl(objectKey);
 
     return NextResponse.json({
       success: true,
+      message: "Picture uploaded successfully.",
       profilePictureUrl: url,
     });
   } catch (error) {
     if (error instanceof CentralAuthError) throw error;
-    console.error("Profile picture upload failed:", error);
 
     const safeError = getSafeUploadError(error);
+    console.error("Profile picture upload failed", { stage, ...safeError });
+
     return NextResponse.json(
-      { error: safeError.message || "Unable to upload profile picture." },
+      {
+        error: STAGE_MESSAGES[stage],
+        code: `profile_picture_${stage}_failed`,
+        ...(safeError.code ? { detail: safeError.code } : {}),
+      },
       { status: 500 },
     );
   }

@@ -341,6 +341,16 @@ html.dark .skeleton::after {
   }
 }
 
+.animate-fade-rise {
+  animation: landing-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-rise {
+    animation: none;
+  }
+}
+
 /* Dark mode adjustments for common components */
 html.dark [class~="bg-white"] {
   background-color: #0f172a !important;

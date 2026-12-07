@@ -12,7 +12,10 @@ const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 const accessKeyId = process.env.R2_ACCESS_KEY_ID;
 const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
 const bucketName = process.env.R2_BUCKET_NAME;
-const profilePicturesBucketName = "hireuo-profiles";
+// Profile pictures used to live in their own bucket. Uploads to it failed
+// (likely the R2 API token is not scoped to it), so they now share the
+// R2_BUCKET_NAME bucket instead.
+// const profilePicturesBucketName = "hireuo-profiles";
 
 function getR2Credentials() {
   if (!accountId || !accessKeyId || !secretAccessKey) {
@@ -126,13 +129,15 @@ export async function uploadProfilePicture(input: {
   body: Buffer;
   contentType: string;
 }) {
-  return uploadFile(profilePicturesBucketName, input);
+  // Profile pictures share the private documents bucket (under the
+  // candidate-pictures/ prefix) and are only served through signed URLs.
+  return uploadFile(getDefaultBucketName(), input);
 }
 
 export async function createProfilePictureUrl(key: string) {
-  return createFileUrl(profilePicturesBucketName, key);
+  return createFileUrl(getDefaultBucketName(), key);
 }
 
 export async function deleteProfilePicture(key: string) {
-  return deleteFile(profilePicturesBucketName, key);
+  return deleteFile(getDefaultBucketName(), key);
 }
