@@ -108,6 +108,12 @@ export default function SiteHeader() {
           >
             Find jobs
           </Link>
+          <Link
+            href="/recruiter-onboarding"
+            className="relative py-2 transition hover:text-[#1746D1]"
+          >
+            For employers
+          </Link>
 
           <div ref={careerRef} className="relative">
             <button
@@ -202,6 +208,14 @@ export default function SiteHeader() {
               className="flex items-center justify-between rounded-xl px-3 py-3.5 text-[15px] font-semibold text-[#0B1B3D] transition hover:bg-[#F3F7FF]"
             >
               Find jobs
+              <ArrowRight size={16} className="text-[#94A3B8]" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/recruiter-onboarding"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center justify-between rounded-xl px-3 py-3.5 text-[15px] font-semibold text-[#0B1B3D] transition hover:bg-[#F3F7FF]"
+            >
+              For employers
               <ArrowRight size={16} className="text-[#94A3B8]" aria-hidden="true" />
             </Link>
             {careerLinks.map((item) => {
