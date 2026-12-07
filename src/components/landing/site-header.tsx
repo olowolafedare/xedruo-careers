@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import BrandLogo from "@/src/components/shared/brand-logo";
+import ThemeToggle from "@/src/components/shared/theme-toggle";
 
 const accountHref = "/account?next=%2Fcandidate%2Fdashboard";
 const registrationHref = `${accountHref}&mode=sign-up`;
@@ -176,6 +177,7 @@ export default function SiteHeader() {
           </Link>
         </div>
 
+        <ThemeToggle />
         <button
           type="button"
           onClick={() => setMenuOpen((current) => !current)}
