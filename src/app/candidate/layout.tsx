@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import CandidateNavigation, { CandidateMobileNavigation } from "./candidate-navigation";
+import ThemeToggle from "@/src/components/shared/theme-toggle";
 import { requireUser } from "@/src/lib/auth/require-user";
 
 export const instant = false;
@@ -33,7 +34,7 @@ export default async function CandidateLayout({ children }: { children: ReactNod
               <span>xedruo <span className="font-semibold text-[#1746D1]">career</span></span>
             </Link>
             <p className="hidden text-sm font-medium text-[#64748B] lg:block">Your career workspace</p>
-            <Link href="/candidate/jobs" className="text-sm font-bold text-[#1746D1] lg:hidden">Find jobs</Link>
+            <div className="flex items-center gap-3"><Link href="/candidate/jobs" className="text-sm font-bold text-[#1746D1] lg:hidden">Find jobs</Link><ThemeToggle /></div>
           </div>
         </header>
         <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-6xl px-5 py-8 pb-28 sm:px-8 sm:py-10 sm:pb-28">{children}</main>
