@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { BriefcaseBusiness, ChevronDown, Home, MessageCircle, Search, UserRound, Bookmark, CalendarDays, ClipboardCheck, Bell } from "lucide-react";
+import { BriefcaseBusiness, ChevronDown, Home, Search, UserRound, Bookmark, CalendarDays, ClipboardCheck, Bell } from "lucide-react";
 
 const jobLinks = [
-  { href: "/candidate/applications", label: "Applications", icon: BriefcaseBusiness },
+  { href: "/candidate/applications", label: "My Jobs", icon: BriefcaseBusiness },
   { href: "/candidate/saved-jobs", label: "Saved Jobs", icon: Bookmark },
   { href: "/candidate/interviews", label: "Interviews", icon: CalendarDays },
   { href: "/candidate/assessments", label: "Assessments", icon: ClipboardCheck },
@@ -35,7 +35,6 @@ export default function CandidateNavigation() {
         return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`${itemClass(active)} py-2.5 text-[13px]`}><Icon size={17} strokeWidth={1.8} />{label}</Link>;
       })}</div>}
       <Link href="/candidate/profile" aria-current={profileActive ? "page" : undefined} className={itemClass(profileActive)}><UserRound size={19} strokeWidth={1.8} />Profile</Link>
-      <Link href="/candidate/messages" aria-current={pathname.startsWith("/candidate/messages") ? "page" : undefined} className={itemClass(pathname.startsWith("/candidate/messages"))}><MessageCircle size={19} strokeWidth={1.8} />Messages</Link>
     </nav>
 }
 
@@ -47,12 +46,11 @@ export function CandidateMobileNavigation() {
       const active = pathname === href || pathname.startsWith(`${href}/`);
       return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${active ? "bg-blue-50 text-[#1746D1]" : "text-slate-600 hover:bg-blue-50"}`}><Icon size={16} aria-hidden="true" />{label}</Link>;
     })}</div>}
-    <div className="grid grid-cols-5 gap-0.5">
+    <div className="grid grid-cols-4 gap-0.5">
       <Link href="/candidate/dashboard" aria-current={dashboardActive ? "page" : undefined} className={primaryItemClass(dashboardActive)}><Home size={19} aria-hidden="true" /><span>Dashboard</span></Link>
       <Link href="/candidate/jobs" aria-current={exploreActive ? "page" : undefined} className={primaryItemClass(exploreActive)}><Search size={19} aria-hidden="true" /><span className="whitespace-nowrap">Explore Jobs</span></Link>
       <button type="button" aria-expanded={expanded} aria-haspopup="true" aria-label="Jobs, open recruitment sections" onClick={() => setExpanded((value) => !value)} className={primaryItemClass(inJobs || expanded)}><BriefcaseBusiness size={19} aria-hidden="true" /><span>Jobs</span></button>
       <Link href="/candidate/profile" aria-current={profileActive ? "page" : undefined} className={primaryItemClass(profileActive)}><UserRound size={19} aria-hidden="true" /><span>Profile</span></Link>
-      <Link href="/candidate/messages" aria-current={pathname.startsWith("/candidate/messages") ? "page" : undefined} className={primaryItemClass(pathname.startsWith("/candidate/messages"))}><MessageCircle size={19} aria-hidden="true" /><span>Messages</span></Link>
     </div>
   </nav>;
 }
