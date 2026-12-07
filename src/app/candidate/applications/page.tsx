@@ -121,12 +121,15 @@ async function ApplicationsContent() {
 
   return (
     <div className="space-y-7">
-      <header>
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
         <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">YOUR JOB SEARCH</p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0B1B3D]">My Applications</h1>
         <p className="mt-1.5 text-sm leading-6 text-[#64748B]">
           Keep track of the roles you have applied for and what comes next
         </p>
+        </div>
+        <Link href="/candidate/messages" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1746D1] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1237a8]">Messages</Link>
       </header>
 
       {applicationItems.length ? (
@@ -144,9 +147,9 @@ async function ApplicationsContent() {
                     <BriefcaseBusiness size={20} />
                   </span>
                   <div>
-                    <h2 className="font-bold text-[#0B1B3D]">
+                    <Link href={`/candidate/applications/${application.id}`} className="font-bold text-[#0B1B3D] hover:text-[#1746D1]">
                       {job?.title || "Job opening"}
-                    </h2>
+                    </Link>
                     <p className="mt-1 text-sm text-[#64748B]">
                       {job?.companyName || "Employer details unavailable"}
                     </p>
@@ -168,11 +171,11 @@ async function ApplicationsContent() {
                     </p>
                   </div>
                 </div>
-                <span
-                  className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${stageStyle[application.status] || "border border-slate-200 bg-slate-100 text-slate-600"}`}
-                >
+                <Link href={`/candidate/applications/${application.id}`} aria-label={`Open ${job?.title || "application"} details`} className="w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize hover:opacity-80">
+                  <span className={`${stageStyle[application.status] || "border border-slate-200 bg-slate-100 text-slate-600"} rounded-full px-3 py-1`}>
                   {stageLabel[application.status] ?? application.status}
-                </span>
+                  </span>
+                </Link>
                 {application.history.length > 0 && (
                   <details className="basis-full text-sm">
                     <summary className="cursor-pointer font-medium text-[#64748B]">

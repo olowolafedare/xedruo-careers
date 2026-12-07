@@ -131,24 +131,46 @@ export default async function CandidateJobsPage({
         <p className="mt-1.5 text-sm leading-6 text-[#64748B]">Discover opportunities and manage your recruitment activity in one place</p>
       </header>
 
-      <form id="explore-jobs" action="/candidate/jobs" className="scroll-mt-24 grid gap-3.5 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:grid-cols-2 xl:grid-cols-4">
-        <label className="text-xs font-semibold text-[#64748B] sm:col-span-2">Search jobs
-          <input name="q" defaultValue={query} placeholder="Job title, skills, company or description" className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100" />
+      <form id="explore-jobs" action="/candidate/jobs" className="scroll-mt-24 space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
+        <label className="block text-xs font-semibold text-[#64748B]">Search jobs
+          <input name="q" defaultValue={query} placeholder="Job title, skills, company or description" className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-3 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100" />
         </label>
-        <label className="text-xs font-semibold text-[#64748B]">Location<input name="location" defaultValue={location} placeholder="City, state or country" className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100" /></label>
-        <label className="text-xs font-semibold text-[#64748B]">Employment type<select name="type" defaultValue={type} className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100"><option value="">All types</option>{employmentTypes.map((value) => <option key={value} value={value}>{formatEmploymentType(value)}</option>)}</select></label>
-        <label className="text-xs font-semibold text-[#64748B]">Work arrangement<select name="workplace" defaultValue={workplace} className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100"><option value="">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">Onsite</option></select></label>
-        <label className="text-xs font-semibold text-[#64748B]">Experience level<select name="experience" defaultValue={experience} className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100"><option value="">Any level</option>{experienceLevels.map((value) => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}</select></label>
-        <label className="text-xs font-semibold text-[#64748B]">Category<select name="category" defaultValue={categoryId} className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100"><option value="">All categories</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-        <label className="text-xs font-semibold text-[#64748B]">Minimum salary<input name="salaryMin" type="number" min="0" defaultValue={params.salaryMin} className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100" /></label>
-        <label className="text-xs font-semibold text-[#64748B]">Maximum salary<input name="salaryMax" type="number" min="0" defaultValue={params.salaryMax} className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100" /></label>
-        <label className="text-xs font-semibold text-[#64748B]">Sort by<select name="sort" defaultValue={sort} className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="salary_high">Highest salary</option><option value="salary_low">Lowest salary</option></select></label>
-        <div className="flex items-end gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <details className="group rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] p-3">
+            <summary className="cursor-pointer list-none text-sm font-semibold text-[#0B1B3D]">Location <span className="float-right text-xs font-normal text-[#64748B]">{location || workplace || "Any location"}</span></summary>
+            <div className="mt-3 space-y-3">
+              <label className="block text-xs font-medium text-[#64748B]">City, state or country
+                <input name="location" defaultValue={location} placeholder="e.g. Lagos, Nigeria" className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]" />
+              </label>
+              <label className="block text-xs font-medium text-[#64748B]">Work arrangement
+                <select name="workplace" defaultValue={workplace} className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]">
+                  <option value="">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">Onsite</option>
+                </select>
+              </label>
+            </div>
+          </details>
+          <details className="group rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] p-3">
+            <summary className="cursor-pointer list-none text-sm font-semibold text-[#0B1B3D]">Categories <span className="float-right text-xs font-normal text-[#64748B]">{categoryId ? "Selected" : type || experience || "All categories"}</span></summary>
+            <div className="mt-3 grid gap-3">
+              <label className="block text-xs font-medium text-[#64748B]">Industry / category
+                <select name="category" defaultValue={categoryId} className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]"><option value="">All industries</option>{categories.map((category)=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
+              </label>
+              <label className="block text-xs font-medium text-[#64748B]">Job type
+                <select name="type" defaultValue={type} className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]"><option value="">All types</option>{employmentTypes.map((value)=><option key={value} value={value}>{formatEmploymentType(value)}</option>)}</select>
+              </label>
+              <label className="block text-xs font-medium text-[#64748B]">Experience level
+                <select name="experience" defaultValue={experience} className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]"><option value="">Any level</option>{experienceLevels.map((value)=><option key={value} value={value}>{value[0].toUpperCase()+value.slice(1)}</option>)}</select>
+              </label>
+            </div>
+          </details>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
           <button className="rounded-xl bg-[#1746D1] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8]">Search jobs</button>
-          <Link href="/candidate/jobs" className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-semibold text-[#64748B] hover:text-[#0B1B3D]">Clear</Link>
+          <Link href="/candidate/jobs" className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-semibold text-[#64748B] hover:text-[#0B1B3D]">Clear filters</Link>
         </div>
       </form>
 
+      <p className="text-xs text-[#64748B]">CV match percentages are not displayed until the uploaded CV can be analysed against each job. No scores are estimated.</p>
       <div className="flex items-center justify-between text-sm text-[#64748B]"><p>{total} {total === 1 ? "job" : "jobs"} found</p><span>{currentPage} / {totalPages}</span></div>
       {results.length ? (
         <section className="space-y-3.5" aria-label="Job results">
