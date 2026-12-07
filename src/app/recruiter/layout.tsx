@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { connection } from "next/server";
+import ThemeToggle from "@/src/components/shared/theme-toggle";
 import {
   Building2,
   CalendarDays,
@@ -105,6 +106,7 @@ export default async function RecruiterLayout({
                 Post a job
               </Link>
             )}
+            <ThemeToggle />
             {!canManage && (
               <Link
                 href="/"
