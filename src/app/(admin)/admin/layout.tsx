@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { connection } from "next/server";
 import { requireStaff } from "@/src/lib/auth/require-staff";
+import ThemeToggle from "@/src/components/shared/theme-toggle";
 
 export const instant = false;
 
@@ -56,6 +57,7 @@ export default async function AdminLayout({
             Platform administration
           </p>
           <div className="flex items-center gap-4">
+            <ThemeToggle />
             <Link
               href="/"
               className="text-sm font-semibold text-[#64748B] transition hover:text-[#1746D1]"
