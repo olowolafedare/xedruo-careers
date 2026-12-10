@@ -1,6 +1,7 @@
 import { requireRecruiter } from "../../_lib/context";
 import { JobComposer } from "@/src/components/recruiter/job-composer";
 import { redirect } from "next/navigation";
+import { isXedrionEnabled } from "@/src/plugins/xedrion/config";
 
 export default async function NewRecruiterJobPage() {
   const { company, membership } = await requireRecruiter();
@@ -17,7 +18,7 @@ export default async function NewRecruiterJobPage() {
           Share the role, work arrangement, and responsibilities with candidates
         </p>
       </header>
-      <JobComposer companyId={company.id} />
+      <JobComposer companyId={company.id} aiEnabled={isXedrionEnabled()} />
     </div>
   );
 }
