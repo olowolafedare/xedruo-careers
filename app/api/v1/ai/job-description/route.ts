@@ -1,96 +1,70 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
+import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
+import {
+  aiErrorResponse,
+  requireAiAuth,
+  runAiTask,
+} from "@/src/lib/ai/ai-store";
 
-const XEDRION_COMPANY_ASSISTANT_URL =
-  "https://xedrion-ai.xedruo.com/api/company-assistant";
+const jobDescriptionSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  prompt: z.string().trim().min(1).max(4000),
+  conversationId: z.string().uuid().optional().nullable(),
+});
 
-export const POST = withCentralAuthErrors(async function POST(request: NextRequest) {
-  const user = await requireApiUser();
-  if (!user) {
-    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-  }
-
-  // This is the server-to-server key configured on the Xedrion AI Worker as
-  // XEDRION_COMPANY_API_KEY. Keep the matching value in this app's server secrets.
-  const apiKey = process.env.XEDRION_COMPANY_API_KEY?.trim();
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: "Xedrion AI is not connected yet Configure XEDRION_COMPANY_API_KEY in the Career app server environment" },
-      { status: 503 },
-    );
-  }
-
-  let body: { title?: unknown; prompt?: unknown };
+export const POST = withCentralAuthErrors(async function POST(
+  request: NextRequest,
+) {
   try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
-  }
+    const auth = await requireApiUser();
+    const unauthorized = requireAiAuth(auth);
+    if (!auth) return unauthorized ?? NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
-  const title = typeof body.title === "string" ? body.title.trim().slice(0, 200) : "";
-  const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 4000) : "";
-  if (!title || !prompt) {
-    return NextResponse.json(
-      { error: "Provide a job title and a short description of the role." },
-      { status: 400 },
+    const parsed = jobDescriptionSchema.safeParse(
+      await request.json().catch(() => null),
     );
-  }
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Provide a job title and a short description of the role." },
+        { status: 400 },
+      );
+    }
 
-  const query = [
-    "Create a professional, inclusive and practical job description for an employer using Xedruo Career.",
-    "Return only the finished job description, with clear sections for role summary, responsibilities, required qualifications, experience and skills.",
-    "Do not invent salary, benefits, location, company details, application deadlines or requirements that the employer has not supplied.",
-    "Use the employer's notes as the source of truth. Improve clarity and structure without changing the intended role.",
-    "",
-    `Job title: ${title}`,
-    `Employer's notes: ${prompt}`,
-  ].join("\n");
+    const { title, prompt } = parsed.data;
+    const { conversationId, answer } = await runAiTask({
+      accountId: auth.account.id,
+      kind: "job_description",
+      userContent: `Job description draft for “${title}”: ${prompt.slice(0, 500)}`,
+      conversationId: parsed.data.conversationId ?? null,
+      title: `Job description: ${title}`,
+      query: [
+        "Create a professional, inclusive and practical job description for an employer using Xedruo Career.",
+        "Return only the finished job description, with clear sections for role summary, responsibilities, required qualifications, experience and skills.",
+        "Do not invent salary, benefits, location, company details, application deadlines or requirements that the employer has not supplied.",
+        "Use the employer's notes as the source of truth. Improve clarity and structure without changing the intended role.",
+        "",
+        `Job title: ${title}`,
+        `Employer's notes: ${prompt}`,
+      ].join("\n"),
+    });
 
-  let response: Response;
-  try {
-    response = await fetch(XEDRION_COMPANY_ASSISTANT_URL, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${apiKey}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        query,
-        conversation: [],
-      }),
-      signal: AbortSignal.timeout(35000),
-      cache: "no-store",
+    return NextResponse.json({
+      success: true,
+      conversationId,
+      description: answer,
     });
   } catch (error) {
-    console.error("Xedrion AI request failed:", error);
+    if (error instanceof CentralAuthError) throw error;
+    const aiError = aiErrorResponse(error);
+    if (aiError) return aiError;
+    console.error("HIREUO AI job description failed:", error);
     return NextResponse.json(
-      { error: "Could not reach Xedrion AI Please try again or write the description manually" },
+      { error: "Could not generate the job description. Please try again or write it manually." },
       { status: 502 },
     );
   }
-
-  const result = await response.json().catch(() => null) as
-    | { answer?: unknown; error?: unknown }
-    | null;
-
-  if (!response.ok) {
-    console.error("Xedrion AI returned an error:", response.status);
-    const message =
-      typeof result?.error === "string"
-        ? result.error
-        : "Xedrion AI could not generate the job description.";
-    return NextResponse.json({ error: message }, { status: response.status >= 500 ? 502 : response.status });
-  }
-
-  const description =
-    typeof result?.answer === "string" ? result.answer.trim() : "";
-  if (!description) {
-    return NextResponse.json(
-      { error: "Xedrion AI returned an empty response Please try again" },
-      { status: 502 },
-    );
-  }
-
-  return NextResponse.json({ description });
 });
