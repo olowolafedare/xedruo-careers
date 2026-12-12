@@ -904,6 +904,68 @@ export const submittedJobs = pgTable(
     index("hireuo_submitted_jobs_country_idx").on(table.countryId),
   ],
 );
+export const aiConversationKindEnum = pgEnum("hireuo_ai_conversation_kind", [
+  "chat",
+  "profile_extract",
+  "profile_improve",
+  "application_draft",
+  "interview_prep",
+  "job_description",
+  "applicant_insights",
+  "interview_questions",
+]);
+export const aiMessageRoleEnum = pgEnum("hireuo_ai_message_role", [
+  "user",
+  "assistant",
+]);
+export const aiConversations = pgTable(
+  "hireuo_ai_conversations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+    kind: aiConversationKindEnum("kind").notNull().default("chat"),
+    title: text("title"),
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    applicationId: uuid("application_id").references(() => applications.id, { onDelete: "set null" }),
+    context: jsonb("context").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_ai_conversations_account_updated_idx").on(table.accountId, table.updatedAt),
+    index("hireuo_ai_conversations_job_idx").on(table.jobId),
+    index("hireuo_ai_conversations_application_idx").on(table.applicationId),
+  ],
+);
+export const aiMessages = pgTable(
+  "hireuo_ai_messages",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    conversationId: uuid("conversation_id").notNull().references(() => aiConversations.id, { onDelete: "cascade" }),
+    role: aiMessageRoleEnum("role").notNull(),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_ai_messages_conversation_created_idx").on(table.conversationId, table.createdAt),
+    check("hireuo_ai_messages_content_not_blank", sql`length(trim(${table.content})) > 0`),
+  ],
+);
+export const aiUsageEvents = pgTable(
+  "hireuo_ai_usage_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id").references(() => aiConversations.id, { onDelete: "set null" }),
+    kind: aiConversationKindEnum("kind").notNull(),
+    status: text("status").notNull().default("ok"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_ai_usage_events_account_created_idx").on(table.accountId, table.createdAt),
+    check("hireuo_ai_usage_events_status_not_blank", sql`length(trim(${table.status})) > 0`),
+  ],
+);
 
 export const interviewFormatEnum = pgEnum("hireuo_interview_format", ["video", "phone", "onsite"]);
 export const interviewStatusEnum = pgEnum("hireuo_interview_status", ["scheduled", "completed", "cancelled"]);
