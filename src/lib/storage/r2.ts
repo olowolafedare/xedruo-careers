@@ -130,8 +130,11 @@ export async function downloadPrivateFile(key: string) {
   return downloadFile(getDefaultBucketName(), key);
 }
 
-export async function createPrivateFileUrl(key: string) {
-  return createFileUrl(getDefaultBucketName(), key);
+export async function createPrivateFileUrl(
+  key: string,
+  options?: { downloadName?: string },
+) {
+  return createFileUrl(getDefaultBucketName(), key, options);
 }
 
 export async function deletePrivateFile(key: string) {
