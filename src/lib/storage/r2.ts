@@ -84,12 +84,29 @@ async function deleteFile(bucketName: string, key: string) {
   );
 }
 
+async function downloadFile(bucketName: string, key: string) {
+  const response = await getClient().send(
+    new GetObjectCommand({
+      Bucket: bucketName,
+      Key: key,
+    }),
+  );
+  if (!response.Body) {
+    throw new Error("Stored file had no content.");
+  }
+  return Buffer.from(await response.Body.transformToByteArray());
+}
+
 export async function uploadPrivateFile(input: {
   key: string;
   body: Buffer;
   contentType: string;
 }) {
   return uploadFile(getDefaultBucketName(), input);
+}
+
+export async function downloadPrivateFile(key: string) {
+  return downloadFile(getDefaultBucketName(), key);
 }
 
 export async function createPrivateFileUrl(key: string) {
