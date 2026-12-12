@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   BriefcaseBusiness,
+  CheckCircle2,
   CircleUserRound,
   FileText,
   MapPin,
@@ -49,8 +50,12 @@ type ResumeResponse = {
 type ProfilePictureResponse = {
   success?: boolean;
   profilePictureUrl?: string | null;
+  message?: string;
   error?: string;
+  detail?: string;
 };
+
+const SUCCESS_MESSAGE_MS = 6000;
 
 const searchTimingLabels: Record<string, string> = {
   immediately: "Immediately",
@@ -78,11 +83,46 @@ export default function CandidateProfilePage() {
   const [uploadingResume, setUploadingResume] = useState(false);
   const [uploadingPicture, setUploadingPicture] = useState(false);
   const [pictureError, setPictureError] = useState("");
+  const [pictureSuccess, setPictureSuccess] = useState("");
+  const [justUpdated, setJustUpdated] = useState(false);
+  const successTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [resumeError, setResumeError] = useState("");
+  const [resumeSuccess, setResumeSuccess] = useState("");
   const [visibilityError, setVisibilityError] = useState("");
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  function showPictureSuccess(message: string) {
+    setPictureError("");
+    setPictureSuccess(message);
+    clearTimeout(successTimer.current);
+    successTimer.current = setTimeout(() => setPictureSuccess(""), SUCCESS_MESSAGE_MS);
+  }
+
+  useEffect(() => () => clearTimeout(successTimer.current), []);
+
+  function consumeUpdatedFlag() {
+    // Arriving back from "Update profile": show the confirmation once, then
+    // drop the flag from the address bar so a refresh doesn't repeat it.
+    const params = new URLSearchParams(window.location.search);
+    const updated = params.get("updated");
+    if (updated !== "1" && updated !== "cv") return;
+
+    setJustUpdated(true);
+    showPictureSuccess(
+      updated === "cv"
+        ? "Profile updated and CV uploaded successfully."
+        : "Profile updated successfully.",
+    );
+    params.delete("updated");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}`,
+    );
+  }
 
   useEffect(() => {
     let active = true;
@@ -131,6 +171,7 @@ export default function CandidateProfilePage() {
           [profile?.state, profile?.country].filter(Boolean).join(", "),
         );
         setCandidate(profile);
+        consumeUpdatedFlag();
 
         if (resumeResponse.ok) {
           const resumeData =
@@ -168,6 +209,8 @@ export default function CandidateProfilePage() {
     return () => {
       active = false;
     };
+    // Runs once on mount; consumeUpdatedFlag only touches setters and a ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function uploadProfilePicture(event: FormEvent<HTMLFormElement>) {
@@ -178,6 +221,7 @@ export default function CandidateProfilePage() {
     if (!file) return;
     setUploadingPicture(true);
     setPictureError("");
+    setPictureSuccess("");
     try {
       const body = new FormData();
       body.append("profilePicture", file);
@@ -186,11 +230,16 @@ export default function CandidateProfilePage() {
         credentials: "same-origin",
         body,
       });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.success) throw new Error(payload?.error ?? "Profile picture upload failed.");
-      setProfilePictureUrl(payload.profilePictureUrl);
+      const payload = (await response.json().catch(() => null)) as ProfilePictureResponse | null;
+      if (!response.ok || !payload?.success) {
+        const message = payload?.error ?? "Profile picture upload failed.";
+        throw new Error(payload?.detail ? `${message} (${payload.detail})` : message);
+      }
+      setProfilePictureUrl(payload.profilePictureUrl ?? null);
       form.reset();
+      showPictureSuccess("Picture uploaded successfully.");
     } catch (cause) {
+      setPictureSuccess("");
       setPictureError(cause instanceof Error ? cause.message : "Profile picture upload failed.");
     } finally {
       setUploadingPicture(false);
@@ -200,6 +249,7 @@ export default function CandidateProfilePage() {
   async function removeProfilePicture() {
     setUploadingPicture(true);
     setPictureError("");
+    setPictureSuccess("");
     try {
       const response = await fetch("/api/v1/candidate/profile-picture", {
         method: "DELETE",
@@ -208,6 +258,7 @@ export default function CandidateProfilePage() {
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload?.success) throw new Error(payload?.error ?? "Failed to remove profile picture.");
       setProfilePictureUrl(null);
+      showPictureSuccess("Picture removed.");
     } catch (cause) {
       setPictureError(cause instanceof Error ? cause.message : "Failed to remove profile picture.");
     } finally {
@@ -223,6 +274,7 @@ export default function CandidateProfilePage() {
     if (!file) return;
     setUploadingResume(true);
     setResumeError("");
+    setResumeSuccess("");
     try {
       const body = new FormData();
       body.append("resume", file);
@@ -240,6 +292,7 @@ export default function CandidateProfilePage() {
         setResumeName(latestPayload.resume.originalName);
       }
       form.reset();
+      setResumeSuccess("CV uploaded successfully.");
     } catch (cause) {
       setResumeError(cause instanceof Error ? cause.message : "Resume upload failed.");
     } finally {
@@ -321,7 +374,7 @@ export default function CandidateProfilePage() {
   ];
 
   return (
-    <div className="space-y-7">
+    <div className={`space-y-7 ${justUpdated ? "animate-fade-rise" : ""}`}>
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">
@@ -333,7 +386,7 @@ export default function CandidateProfilePage() {
           </p>
         </div>
         <Link
-          href="/applicant"
+          href="/applicant?next=%2Fcandidate%2Fprofile"
           className="inline-flex items-center gap-2 rounded-xl bg-[#1746D1] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8]"
         >
           Update profile <ArrowRight size={15} />
@@ -412,7 +465,21 @@ export default function CandidateProfilePage() {
                   </button>
                 )}
               </form>
-              {pictureError && <p role="alert" className="text-sm text-red-700">{pictureError}</p>}
+              <div aria-live="polite" className="min-h-5">
+                {pictureError ? (
+                  <p role="alert" className="animate-fade-rise text-sm text-red-700">
+                    {pictureError}
+                  </p>
+                ) : pictureSuccess ? (
+                  <p
+                    role="status"
+                    className="animate-fade-rise inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700"
+                  >
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    {pictureSuccess}
+                  </p>
+                ) : null}
+              </div>
             </div>
 
             {profilePictureUrl && (
@@ -472,7 +539,17 @@ export default function CandidateProfilePage() {
                   className="mt-2 block w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] p-3 text-sm text-[#0B1B3D]"
                 />
               </label>
-              {resumeError && <p role="alert" className="text-sm text-red-700">{resumeError}</p>}
+              {resumeError ? (
+                <p role="alert" className="animate-fade-rise text-sm text-red-700">{resumeError}</p>
+              ) : resumeSuccess ? (
+                <p
+                  role="status"
+                  className="animate-fade-rise inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700"
+                >
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  {resumeSuccess}
+                </p>
+              ) : null}
               <button
                 disabled={uploadingResume}
                 className="rounded-xl bg-[#1746D1] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] disabled:opacity-50"
@@ -496,6 +573,13 @@ export default function CandidateProfilePage() {
               >
                 View resume <ArrowRight size={15} />
               </a>
+            ) : null}
+
+            {resumeUrl ? (
+              <p className="mt-4 rounded-xl border border-amber-100 bg-amber-50/70 p-3 text-xs leading-5 text-amber-800">
+                A verified match percentage will appear on jobs once CV text
+                analysis is available. Until then, no estimated score is shown.
+              </p>
             ) : null}
           </section>
         </>

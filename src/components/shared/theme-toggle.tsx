@@ -1,7 +1,6 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
 import { Moon, Sun } from "lucide-react";
 
 function subscribeToTheme(onChange: () => void) {
@@ -22,16 +21,11 @@ function getServerThemeSnapshot() {
 }
 
 export default function ThemeToggle() {
-  const pathname = usePathname();
   const isDark = useSyncExternalStore(
     subscribeToTheme,
     getThemeSnapshot,
     getServerThemeSnapshot,
   );
-
-  if (pathname !== "/candidate/profile" && pathname !== "/recruiter/company") {
-    return null;
-  }
 
   function toggleTheme() {
     const nextIsDark = !document.documentElement.classList.contains("dark");

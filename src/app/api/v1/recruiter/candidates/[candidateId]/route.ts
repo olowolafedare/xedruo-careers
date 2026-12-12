@@ -174,6 +174,8 @@ export const GET = withCentralAuthErrors(async function GET(
       );
     }
 
+    const isPrivateProfile = !profile.discoverable;
+
     const documents = await db
       .select()
       .from(candidateDocuments)
@@ -300,15 +302,32 @@ export const GET = withCentralAuthErrors(async function GET(
       }
     }
 
+    // A private profile is still a valid page for the recruiter who owns the
+    // application, but the candidate's profile details stay hidden.
+    const visibleProfile = isPrivateProfile
+      ? {
+          ...profile,
+          phone: null,
+          country: null,
+          state: null,
+          yearsExperience: null,
+          workplacePreference: null,
+          searchTiming: null,
+        }
+      : profile;
+
     return NextResponse.json({
       success: true,
-      profile,
+      isPrivate: isPrivateProfile,
+      profile: visibleProfile,
       profilePictureUrl,
-      documents,
+      documents: isPrivateProfile ? [] : documents,
       applications: candidateApplications,
       applicationSpecificData,
-      accountEmail: account?.email ?? null,
-      accountEmailVerified: account?.emailVerified ?? false,
+      accountEmail: isPrivateProfile ? null : (account?.email ?? null),
+      accountEmailVerified: isPrivateProfile
+        ? false
+        : (account?.emailVerified ?? false),
     });
   } catch (error) {
     if (error instanceof CentralAuthError) throw error;

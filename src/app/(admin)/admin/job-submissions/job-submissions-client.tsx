@@ -153,7 +153,7 @@ export default function JobSubmissionsClient() {
   }
 
   function formatDate(dateString: string) {
-    return new Date(dateString).toLocaleDateString("en", {
+    return new Date(dateString).toLocaleString("en", {
       dateStyle: "medium",
       timeStyle: "short",
     });

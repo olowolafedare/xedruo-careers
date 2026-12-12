@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, FileText, Sparkles, User, Briefcase } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Sparkles, User } from "lucide-react";
 import { getSafeAuthReturnTo } from "../../../lib/auth/safe-return-to";
 
 const SEARCH_TIMINGS = [
@@ -40,6 +40,7 @@ export default function ApplicantOnboardingPage() {
   const [existingResume, setExistingResume] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [returnTo, setReturnTo] = useState("/candidate/dashboard");
@@ -155,21 +156,42 @@ export default function ApplicantOnboardingPage() {
       if (resume) {
         const body = new FormData();
         body.append("resume", resume);
-        await fetch("/api/v1/candidate/resume", {
+        const resumeResponse = await fetch("/api/v1/candidate/resume", {
           method: "POST",
           credentials: "same-origin",
           body,
         });
+        const resumeResult = await resumeResponse.json().catch(() => null);
+        if (!resumeResponse.ok || !resumeResult?.success) {
+          // The profile itself was saved; keep the user here so they can retry the CV.
+          throw new Error(
+            `Your profile was saved, but the CV upload failed: ${
+              resumeResult?.error ?? "please try again."
+            }`,
+          );
+        }
       }
 
-      router.push(returnTo);
+      const returningToProfile = returnTo === "/candidate/profile";
+      setSaved(true);
+      setNotice(
+        returningToProfile
+          ? "Profile updated successfully. Taking you back to your profile…"
+          : "Profile saved successfully.",
+      );
+      // Let the confirmation register before moving on.
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      router.push(
+        returningToProfile
+          ? `/candidate/profile?updated=${resume ? "cv" : "1"}`
+          : returnTo,
+      );
     } catch (cause) {
       setError(
         cause instanceof Error
           ? cause.message
           : "Unable to save your candidate profile.",
       );
-    } finally {
       setSaving(false);
     }
   }
@@ -420,19 +442,42 @@ export default function ApplicantOnboardingPage() {
           {notice && (
             <p
               role="status"
-              className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-700"
+              className="animate-fade-rise flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-700"
             >
+              <CheckCircle2 size={18} aria-hidden="true" />
               {notice}
             </p>
           )}
 
-          <div className="pt-2">
+          <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row">
+            {returnTo === "/candidate/profile" && !saved ? (
+              <Link
+                href="/candidate/profile"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white px-6 text-sm font-semibold text-[#0B1B3D] transition hover:bg-slate-50"
+              >
+                <ArrowLeft size={16} /> Back to profile
+              </Link>
+            ) : null}
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1746D1] px-8 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition duration-200 hover:bg-[#1237a8] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className={`inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl px-8 text-sm font-bold text-white shadow-lg transition-colors duration-300 active:scale-[0.99] disabled:cursor-not-allowed ${
+                saved
+                  ? "bg-emerald-600 shadow-emerald-600/25"
+                  : "bg-[#1746D1] shadow-blue-600/25 hover:bg-[#1237a8] disabled:opacity-60"
+              }`}
             >
-              {saving ? "Saving profile…" : "Update Profile"} <ArrowRight size={16} />
+              {saved ? (
+                <>
+                  <CheckCircle2 size={16} /> Profile updated
+                </>
+              ) : saving ? (
+                "Saving profile…"
+              ) : (
+                <>
+                  Update Profile <ArrowRight size={16} />
+                </>
+              )}
             </button>
           </div>
         </form>
