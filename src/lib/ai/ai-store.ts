@@ -187,11 +187,23 @@ export async function runAiTask(input: {
   });
 
   try {
-    const answer = await askXedrion({
-      query: input.query,
-      conversation: history,
-      responseMode: input.responseMode,
-    });
+    const upstream = input.extraction
+      ? await askXedrionExtraction({
+          cvText: input.extraction.cvText,
+          timeoutMs: input.extraction.timeoutMs,
+        })
+      : {
+          answer: await askXedrion({
+            query: input.query,
+            conversation: history,
+            responseMode: input.responseMode,
+          }),
+          provider: null,
+          requestId: null,
+          schemaVersion: null,
+          cached: false,
+        };
+    const answer = upstream.answer;
 
     await db.insert(aiMessages).values({
       conversationId,
@@ -209,7 +221,13 @@ export async function runAiTask(input: {
       status: "ok",
     });
 
-    return { conversationId, answer };
+    return {
+      conversationId,
+      answer,
+      provider: upstream.provider,
+      requestId: upstream.requestId,
+      schemaVersion: upstream.schemaVersion,
+    };
   } catch (error) {
     if (error instanceof AiUnavailableError) {
       await recordUsage({
