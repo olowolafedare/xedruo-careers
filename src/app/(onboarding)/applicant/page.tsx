@@ -1,210 +1,239 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Sparkles, User } from "lucide-react";
-import { getSafeAuthReturnTo } from "../../../lib/auth/safe-return-to";
+import {
+  ArrowRight,
+  CheckCircle2,
+  FileText,
+  Loader2,
+  RotateCcw,
+  Sparkles,
+  UploadCloud,
+  X,
+} from "lucide-react";
 
-const SEARCH_TIMINGS = [
-  { value: "immediately", label: "Immediately" },
-  { value: "within_2_weeks", label: "Within 2 weeks" },
-  { value: "within_1_month", label: "Within 1 month" },
-  { value: "within_3_months", label: "Within 3 months" },
-  { value: "exploring", label: "Just exploring" },
-];
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ACCEPTED = ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-const WORK_PREFERENCES = [
-  { value: "remote", label: "Remote" },
-  { value: "hybrid", label: "Hybrid" },
-  { value: "onsite", label: "On-site" },
-  { value: "any", label: "Open to any" },
-];
+type Stage = "idle" | "uploading" | "processing" | "saving" | "done";
+type BuildCounts = Record<string, { inserted: number; updated: number; total: number }>;
 
-const inputClass =
-  "mt-2 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-4 py-3 text-sm text-[#0B1B3D] outline-none transition placeholder:text-[#94A3B8] focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100";
+const SECTION_LABELS: Record<string, string> = {
+  workExperience: "work experience entries",
+  education: "education entries",
+  skills: "skills",
+  certifications: "certifications",
+  projects: "projects",
+  languages: "languages",
+  awards: "awards",
+  activities: "publications & activities",
+};
+
+function uploadResumeWithProgress(
+  file: File,
+  onProgress: (percent: number) => void,
+): Promise<{ documentId?: string; error?: string }> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/v1/candidate/resume");
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const payload = JSON.parse(xhr.responseText) as {
+          success?: boolean;
+          document?: { id?: string };
+          error?: string;
+        };
+        if (xhr.status >= 200 && xhr.status < 300 && payload.success) {
+          resolve({ documentId: payload.document?.id });
+        } else {
+          resolve({
+            error: payload.error ?? "Your CV upload failed. Please try again.",
+          });
+        }
+      } catch {
+        resolve({ error: "Your CV upload failed. Please try again." });
+      }
+    };
+    xhr.onerror = () =>
+      resolve({ error: "Network error while uploading your CV. Please try again." });
+    const body = new FormData();
+    body.append("resume", file);
+    xhr.send(body);
+  });
+}
 
 export default function ApplicantOnboardingPage() {
-  const router = useRouter();
-
-  const [userId, setUserId] = useState("");
-  const [email, setEmail] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [country, setCountry] = useState("Nigeria");
-  const [state, setState] = useState("");
-  const [experience, setExperience] = useState("0");
-  const [searchTiming, setSearchTiming] = useState("immediately");
-  const [workPreference, setWorkPreference] = useState("any");
-  const [resume, setResume] = useState<File | null>(null);
-  const [existingResume, setExistingResume] = useState("");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [existingResumeName, setExistingResumeName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [stage, setStage] = useState<Stage>("idle");
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [returnTo, setReturnTo] = useState("/candidate/dashboard");
+  const [uploadedDocumentId, setUploadedDocumentId] = useState<string | null>(null);
+  const [counts, setCounts] = useState<BuildCounts | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let active = true;
-
-    async function loadProfile() {
-      const intendedReturnTo = getSafeAuthReturnTo(
-        new URLSearchParams(window.location.search).get("next"),
-      );
-      if (intendedReturnTo) {
-        setReturnTo(intendedReturnTo);
-      }
-
+    async function loadExisting() {
       try {
         const [profileResponse, resumeResponse] = await Promise.all([
           fetch("/api/v1/candidate/profile", {
-            method: "GET",
             credentials: "same-origin",
             cache: "no-store",
           }),
           fetch("/api/v1/candidate/resume", {
-            method: "GET",
             credentials: "same-origin",
             cache: "no-store",
           }),
         ]);
-
         if (!active) return;
-
         if (profileResponse.status === 401) {
-          setError("Sign in to continue setting up your profile");
+          setSignedIn(false);
           return;
         }
-
-        const profileData = await profileResponse.json();
-        if (!profileResponse.ok || !profileData.success) {
-          throw new Error(
-            profileData.error || "Unable to retrieve candidate profile.",
-          );
-        }
-
-        const candidate = profileData.profile;
-        setUserId(candidate?.accountId || profileData.accountId || "authorized");
-        setEmail(profileData.email || "");
-        setFullName(candidate?.fullName || "");
-        setPhone(candidate?.phone || "");
-        setCountry(candidate?.country || "Nigeria");
-        setState(candidate?.state || "");
-        setExperience(
-          candidate?.yearsExperience !== undefined &&
-            candidate?.yearsExperience !== null
-            ? String(candidate.yearsExperience)
-            : "0",
-        );
-        setSearchTiming(candidate?.searchTiming || "immediately");
-        setWorkPreference(candidate?.workplacePreference || "any");
-
+        setSignedIn(profileResponse.ok);
         if (resumeResponse.ok) {
-          const resumeData = await resumeResponse.json();
-          if (resumeData.success && resumeData.resume?.url) {
-            setExistingResume(resumeData.resume.originalName || "Uploaded document");
+          const resumeData = await resumeResponse.json().catch(() => null);
+          if (resumeData?.success && resumeData.resume?.originalName) {
+            setExistingResumeName(resumeData.resume.originalName);
           }
         }
-      } catch (cause) {
-        if (!active) return;
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "Unable to load candidate profile.",
-        );
+      } catch {
+        if (active) setSignedIn(false);
       } finally {
         if (active) setLoading(false);
       }
     }
-
-    void loadProfile();
-
+    void loadExisting();
     return () => {
       active = false;
     };
   }, []);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
+  const busy = stage === "uploading" || stage === "processing" || stage === "saving";
+
+  function selectFile(next: File | null) {
     setError("");
-    setNotice("");
+    setUploadedDocumentId(null);
+    setCounts(null);
+    if (stage === "done") setStage("idle");
+    if (!next) {
+      setFile(null);
+      return;
+    }
+    if (next.size === 0 || next.size > MAX_FILE_SIZE) {
+      setError("Please choose a CV between 1 byte and 5 MB.");
+      setFile(null);
+      return;
+    }
+    const ext = next.name.split(".").pop()?.toLowerCase();
+    if (!ext || !["pdf", "doc", "docx"].includes(ext)) {
+      setError("Please upload a PDF, DOC, or DOCX CV.");
+      setFile(null);
+      return;
+    }
+    setFile(next);
+  }
+
+  async function buildProfile(documentId?: string | null) {
+    const response = await fetch("/api/v1/candidate/cv/build-profile", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ documentId: documentId ?? undefined }),
+    });
+    const payload = await response.json().catch(() => null);
+    return { response, payload };
+  }
+
+  async function handleSubmit() {
+    setError("");
+    setCounts(null);
+
+    if (!file && !uploadedDocumentId && !existingResumeName) {
+      setError("Upload your CV to build your profile.");
+      return;
+    }
 
     try {
-      const response = await fetch("/api/v1/candidate/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          fullName: fullName.trim(),
-          phone: phone.trim(),
-          country: country.trim(),
-          state: state.trim(),
-          yearsExperience: Number(experience),
-          searchTiming,
-          workplacePreference: workPreference,
-          onboardingCompleted: true,
-        }),
-      });
+      let documentId = uploadedDocumentId;
 
-      const result = await response.json();
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || "Unable to save your profile.");
-      }
-
-      if (resume) {
-        const body = new FormData();
-        body.append("resume", resume);
-        const resumeResponse = await fetch("/api/v1/candidate/resume", {
-          method: "POST",
-          credentials: "same-origin",
-          body,
-        });
-        const resumeResult = await resumeResponse.json().catch(() => null);
-        if (!resumeResponse.ok || !resumeResult?.success) {
-          // The profile itself was saved; keep the user here so they can retry the CV.
-          throw new Error(
-            `Your profile was saved, but the CV upload failed: ${
-              resumeResult?.error ?? "please try again."
-            }`,
-          );
+      if (file && !documentId) {
+        setStage("uploading");
+        setProgress(0);
+        const uploaded = await uploadResumeWithProgress(file, setProgress);
+        if (uploaded.error || !uploaded.documentId) {
+          throw new Error(uploaded.error ?? "Your CV upload failed. Please try again.");
         }
+        documentId = uploaded.documentId;
+        setUploadedDocumentId(documentId);
       }
 
-      const returningToProfile = returnTo === "/candidate/profile";
-      setSaved(true);
-      setNotice(
-        returningToProfile
-          ? "Profile updated successfully. Taking you back to your profile…"
-          : "Profile saved successfully.",
-      );
-      // Let the confirmation register before moving on.
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      router.push(
-        returningToProfile
-          ? `/candidate/profile?updated=${resume ? "cv" : "1"}`
-          : returnTo,
-      );
+      setStage("processing");
+      const { response, payload } = await buildProfile(documentId);
+      if (!response.ok || !payload?.success) {
+        throw new Error(
+          payload?.error ??
+            "We saved your CV, but building your profile failed. Please retry.",
+        );
+      }
+
+      setStage("saving");
+      setCounts(payload.counts ?? null);
+      setStage("done");
     } catch (cause) {
+      setStage("idle");
       setError(
         cause instanceof Error
           ? cause.message
-          : "Unable to save your candidate profile.",
+          : "Something went wrong while building your profile. Your CV is saved — please retry.",
       );
-      setSaving(false);
+    }
+  }
+
+  async function handleRetry() {
+    setError("");
+    try {
+      setStage("processing");
+      const { response, payload } = await buildProfile(uploadedDocumentId);
+      if (!response.ok || !payload?.success) {
+        throw new Error(
+          payload?.error ??
+            "Building your profile failed again. Your CV is saved — please retry shortly.",
+        );
+      }
+      setStage("saving");
+      setCounts(payload.counts ?? null);
+      setStage("done");
+    } catch (cause) {
+      setStage("idle");
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Something went wrong while building your profile. Please retry.",
+      );
     }
   }
 
   if (loading) {
     return (
       <main className="grid min-h-screen place-items-center bg-[#F8FAFF] px-6">
-        <p className="text-sm font-semibold text-[#64748B]">Loading your profile…</p>
+        <p className="text-sm font-semibold text-[#64748B]">Loading…</p>
       </main>
     );
   }
 
-  if (!userId) {
+  if (!signedIn) {
     return (
       <main className="grid min-h-screen place-items-center bg-gradient-to-b from-[#F2F6FE] via-[#F8FAFF] to-[#EDF3FC] px-6 py-12">
         <section className="w-full max-w-md rounded-3xl border border-[#E2E8F0] bg-white p-8 shadow-sm text-center">
@@ -214,19 +243,13 @@ export default function ApplicantOnboardingPage() {
               xedruo <span className="font-semibold text-[#1746D1]">career</span>
             </span>
           </Link>
-          <h1 className="mt-5 text-2xl font-bold text-[#0B1B3D]">
-            Sign in to continue
-          </h1>
+          <h1 className="mt-5 text-2xl font-bold text-[#0B1B3D]">Sign in to continue</h1>
           <p className="mt-2 text-sm leading-6 text-[#64748B]">
-            Sign in using your existing Xedruo account to complete your candidate profile.
+            Sign in using your existing Xedruo account, then upload your CV to
+            build your professional profile automatically.
           </p>
-          {error && (
-            <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
           <Link
-            href="/account"
+            href="/account?next=%2Fapplicant"
             className="mt-6 inline-flex w-full items-center justify-center rounded-xl bg-[#1746D1] px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8]"
           >
             Sign in
@@ -235,6 +258,20 @@ export default function ApplicantOnboardingPage() {
       </main>
     );
   }
+
+  const stageIndex =
+    stage === "uploading" ? 0 : stage === "processing" ? 1 : stage === "saving" || stage === "done" ? 2 : -1;
+  const stageLabels = [
+    "Uploading your CV",
+    "Reading your document and extracting information with Xedrion AI",
+    "Building and saving your profile",
+  ];
+
+  const countSummary = counts
+    ? Object.entries(counts)
+        .filter(([, value]) => value && value.total > 0)
+        .map(([key, value]) => `${value.total} ${SECTION_LABELS[key] ?? key}`)
+    : [];
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-[#F2F6FE] via-[#F8FAFF] to-[#EDF3FC] px-4 py-10 sm:px-6 lg:py-16">
@@ -246,241 +283,229 @@ export default function ApplicantOnboardingPage() {
           </span>
         </Link>
 
-        <div className="mt-8 text-center sm:text-left">
-          <div className="mx-auto sm:mx-0 grid size-12 place-items-center rounded-2xl bg-blue-50 text-[#1746D1]">
-            <User size={24} />
-          </div>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#0B1B3D] sm:text-4xl">
-            Your Profile
-          </h1>
-          <p className="mt-1.5 text-sm text-[#64748B]">
-            Complete your profile to get better job matches and opportunities.
-          </p>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="mt-8 space-y-6"
-        >
-          {/* Personal Information Card */}
-          <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
-            <div className="flex items-center gap-2.5">
-              <span className="grid size-7 place-items-center rounded-lg bg-blue-50 text-[#1746D1]">
-                <User size={16} />
-              </span>
-              <h2 className="text-base font-bold text-[#0B1B3D]">
-                Personal Information
-              </h2>
-            </div>
-
-            <div className="mt-5 space-y-4">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#0B1B3D]">
-                Full name *
-                <input
-                  className={inputClass}
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  autoComplete="name"
-                  required
-                  maxLength={120}
-                  placeholder="Your full name"
-                />
-              </label>
-
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#0B1B3D]">
-                Email address
-                <input
-                  className={`${inputClass} bg-slate-50 cursor-not-allowed text-slate-500`}
-                  value={email}
-                  readOnly
-                  type="email"
-                />
-              </label>
-
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#0B1B3D]">
-                Phone number
-                <input
-                  className={inputClass}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  autoComplete="tel"
-                  type="tel"
-                  maxLength={30}
-                  placeholder="+234..."
-                />
-              </label>
-
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#0B1B3D]">
-                Country *
-                <input
-                  className={inputClass}
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  required
-                  maxLength={100}
-                  autoComplete="country-name"
-                />
-              </label>
-
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#0B1B3D]">
-                State, province, or region *
-                <input
-                  className={inputClass}
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  required
-                  maxLength={100}
-                  placeholder="e.g. Lagos"
-                  autoComplete="address-level1"
-                />
-              </label>
-            </div>
-          </div>
-
-          {/* Preferences Card */}
-          <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
-            <div className="flex items-center gap-2.5">
-              <span className="grid size-7 place-items-center rounded-lg bg-blue-50 text-[#1746D1]">
-                <Sparkles size={16} />
-              </span>
-              <h2 className="text-base font-bold text-[#0B1B3D]">
-                Preferences
-              </h2>
-            </div>
-
-            <div className="mt-5 space-y-4">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#0B1B3D]">
-                Years of experience *
-                <input
-                  className={inputClass}
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={experience}
-                  onChange={(e) => setExperience(e.target.value)}
-                  required
-                />
-              </label>
-
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#0B1B3D]">
-                When are you looking to start? *
-                <select
-                  className={inputClass}
-                  value={searchTiming}
-                  onChange={(e) => setSearchTiming(e.target.value)}
-                  required
-                >
-                  {SEARCH_TIMINGS.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#0B1B3D]">
-                Preferred work arrangement *
-                <select
-                  className={inputClass}
-                  value={workPreference}
-                  onChange={(e) => setWorkPreference(e.target.value)}
-                  required
-                >
-                  {WORK_PREFERENCES.map((item) => (
-                    <option key={item.value} value={item.value}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </div>
-
-          {/* Resume Card */}
-          <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
-            <div className="flex items-center gap-2.5">
-              <span className="grid size-7 place-items-center rounded-lg bg-blue-50 text-[#1746D1]">
-                <FileText size={16} />
-              </span>
-              <h2 className="text-base font-bold text-[#0B1B3D]">
-                Resume / CV
-              </h2>
-            </div>
-
-            <label className="mt-4 block rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFF] p-5 text-center transition hover:border-blue-200 cursor-pointer">
-              <span className="block text-sm font-semibold text-[#0B1B3D]">
-                {resume ? resume.name : "Choose your resume"}
-              </span>
-              <span className="mt-1 block text-xs text-[#94A3B8]">
-                PDF, DOC, or DOCX (max 5 MB)
-              </span>
-              <input
-                className="hidden"
-                type="file"
-                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                onChange={(e) => setResume(e.target.files?.[0] ?? null)}
-              />
-            </label>
-
-            {existingResume && !resume && (
-              <p className="mt-3 text-xs font-medium text-emerald-700">
-                Current file: {existingResume} (choose a new file above to replace)
+        {stage === "done" ? (
+          <section className="mt-10 rounded-3xl border border-emerald-200 bg-white p-8 text-center shadow-sm sm:p-10">
+            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <CheckCircle2 size={30} />
+            </span>
+            <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-[#0B1B3D]">
+              Your professional profile is ready!
+            </h1>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#64748B]">
+              HIREUO extracted the information from your CV and created your
+              candidate profile
+              {countSummary.length
+                ? `, including ${countSummary.join(", ")}.`
+                : "."}
+              {" "}You can review and edit every section at any time.
+            </p>
+            <Link
+              href="/candidate/profile"
+              className="mt-7 inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#1746D1] px-8 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:bg-[#1237a8]"
+            >
+              View My Profile <ArrowRight size={16} />
+            </Link>
+          </section>
+        ) : (
+          <>
+            <div className="mt-8 text-center sm:text-left">
+              <div className="mx-auto sm:mx-0 grid size-12 place-items-center rounded-2xl bg-blue-50 text-[#1746D1]">
+                <Sparkles size={24} />
+              </div>
+              <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#0B1B3D] sm:text-4xl">
+                Let&apos;s build your professional profile
+              </h1>
+              <p className="mt-1.5 text-sm leading-6 text-[#64748B]">
+                Upload your CV and let Xedrion AI build your HIREUO
+                professional profile automatically.
               </p>
-            )}
-          </div>
+            </div>
 
-          {error && (
-            <p
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
-            >
-              {error}
-            </p>
-          )}
-
-          {notice && (
-            <p
-              role="status"
-              className="animate-fade-rise flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-700"
-            >
-              <CheckCircle2 size={18} aria-hidden="true" />
-              {notice}
-            </p>
-          )}
-
-          <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row">
-            {returnTo === "/candidate/profile" && !saved ? (
-              <Link
-                href="/candidate/profile"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-[#E2E8F0] bg-white px-6 text-sm font-semibold text-[#0B1B3D] transition hover:bg-slate-50"
+            <section className="mt-8 rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label="Upload CV"
+                onClick={() => !busy && fileInputRef.current?.click()}
+                onKeyDown={(event) => {
+                  if ((event.key === "Enter" || event.key === " ") && !busy) {
+                    event.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (!busy) setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragOver(false);
+                  if (!busy) selectFile(event.dataTransfer.files?.[0] ?? null);
+                }}
+                className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition ${
+                  dragOver
+                    ? "border-[#1746D1] bg-blue-50"
+                    : "border-[#CBD5E1] bg-[#F8FAFF] hover:border-[#1746D1]"
+                }`}
               >
-                <ArrowLeft size={16} /> Back to profile
+                <UploadCloud size={36} className="mx-auto text-[#1746D1]" />
+                <p className="mt-3 text-sm font-bold text-[#0B1B3D]">
+                  Drag and drop your CV here
+                </p>
+                <p className="mt-1 text-xs text-[#94A3B8]">
+                  or click to browse — PDF, DOC or DOCX, up to 5 MB
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={ACCEPTED}
+                  className="hidden"
+                  disabled={busy}
+                  onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
+                />
+              </div>
+
+              {file ? (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-blue-50 px-4 py-3">
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#0B1B3D]">
+                    <FileText size={16} className="shrink-0 text-[#1746D1]" />
+                    <span className="truncate">{file.name}</span>
+                    <span className="shrink-0 text-xs text-[#64748B]">
+                      ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                    </span>
+                  </span>
+                  {!busy && (
+                    <button
+                      type="button"
+                      onClick={() => selectFile(null)}
+                      className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#1746D1] hover:underline"
+                    >
+                      <X size={14} /> Replace
+                    </button>
+                  )}
+                </div>
+              ) : null}
+
+              {existingResumeName && !file ? (
+                <p className="mt-4 text-xs font-medium text-[#475569]">
+                  You already have a CV on file:{" "}
+                  <span className="font-bold text-[#0B1B3D]">{existingResumeName}</span>.
+                  You can build your profile from it, or upload a new one above.
+                </p>
+              ) : null}
+
+              {busy ? (
+                <div className="mt-6 space-y-3" aria-live="polite">
+                  {stageLabels.map((label, index) => {
+                    const state =
+                      stage === "done" || index < stageIndex
+                        ? "done"
+                        : index === stageIndex
+                          ? "active"
+                          : "pending";
+                    return (
+                      <p
+                        key={label}
+                        className={`flex items-center gap-2.5 text-sm ${
+                          state === "pending"
+                            ? "text-[#94A3B8]"
+                            : state === "done"
+                              ? "font-semibold text-emerald-700"
+                              : "font-bold text-[#0B1B3D]"
+                        }`}
+                      >
+                        {state === "done" ? (
+                          <CheckCircle2 size={17} />
+                        ) : state === "active" ? (
+                          <Loader2 size={17} className="animate-spin text-[#1746D1]" />
+                        ) : (
+                          <span className="grid size-[17px] place-items-center">
+                            <span className="size-2 rounded-full bg-slate-300" />
+                          </span>
+                        )}
+                        {label}
+                        {index === 0 && stage === "uploading" ? ` — ${progress}%` : ""}
+                      </p>
+                    );
+                  })}
+                  {stage === "uploading" ? (
+                    <div
+                      className="h-2 overflow-hidden rounded-full bg-slate-100"
+                      role="progressbar"
+                      aria-valuenow={progress}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      <div
+                        className="h-full rounded-full bg-[#1746D1] transition-all"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {error ? (
+                <div className="mt-5 space-y-3">
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
+                  >
+                    {error}
+                    {uploadedDocumentId
+                      ? " Your CV was uploaded successfully, so retrying will not upload it again."
+                      : ""}
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    {uploadedDocumentId ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleRetry()}
+                        className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1746D1] px-5 text-sm font-bold text-white transition hover:bg-[#1237a8]"
+                      >
+                        <RotateCcw size={15} /> Retry building my profile
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleSubmit()}
+                        disabled={!file && !existingResumeName}
+                        className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1746D1] px-5 text-sm font-bold text-white transition hover:bg-[#1237a8] disabled:opacity-50"
+                      >
+                        <RotateCcw size={15} /> Retry
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {!busy && stage !== "done" ? (
+                <button
+                  type="button"
+                  onClick={() => void handleSubmit()}
+                  disabled={!file && !existingResumeName}
+                  className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#1746D1] px-8 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:bg-[#1237a8] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Upload CV and Build My Profile <ArrowRight size={16} />
+                </button>
+              ) : null}
+
+              <p className="mt-4 text-center text-xs leading-5 text-[#94A3B8]">
+                Only the text extracted from your CV is sent to Xedrion AI for
+                processing. Your original CV stays securely stored in HIREUO,
+                and you can edit everything afterwards.
+              </p>
+            </section>
+
+            <p className="mt-5 text-center text-sm text-[#64748B]">
+              Already completed your profile?{" "}
+              <Link href="/candidate/profile" className="font-bold text-[#1746D1] hover:underline">
+                Go to your profile
               </Link>
-            ) : null}
-            <button
-              type="submit"
-              disabled={saving}
-              className={`inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl px-8 text-sm font-bold text-white shadow-lg transition-colors duration-300 active:scale-[0.99] disabled:cursor-not-allowed ${
-                saved
-                  ? "bg-emerald-600 shadow-emerald-600/25"
-                  : "bg-[#1746D1] shadow-blue-600/25 hover:bg-[#1237a8] disabled:opacity-60"
-              }`}
-            >
-              {saved ? (
-                <>
-                  <CheckCircle2 size={16} /> Profile updated
-                </>
-              ) : saving ? (
-                "Saving profile…"
-              ) : (
-                <>
-                  Update Profile <ArrowRight size={16} />
-                </>
-              )}
-            </button>
-          </div>
-        </form>
+            </p>
+          </>
+        )}
       </div>
     </main>
   );
