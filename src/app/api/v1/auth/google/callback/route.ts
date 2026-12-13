@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     if (!code || !registration) return redirectTo("/account?auth_error=oauth_failed");
 
     stage = "code_exchange_and_session";
-    await completeGoogleLink(
+    const completed = await completeGoogleLink(
       code,
       registration.centralIdentityId,
       registration.accountId,
@@ -45,7 +45,12 @@ export async function GET(request: NextRequest) {
       request.headers.get("user-agent"),
     );
 
-    return redirectTo("/start", true);
+    const destination = await resolvePostAuthDestination(
+      completed.accountId,
+      registration.returnTo,
+    );
+
+    return redirectTo(destination, true);
   } catch (error) {
     if (error instanceof CentralAuthError) {
       console.warn("HIREUO Google callback rejected by Central Auth:", { stage, status: error.status });
