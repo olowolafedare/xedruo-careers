@@ -2,16 +2,27 @@ const FIXED_DESTINATIONS = new Set([
   "/admin",
   "/start",
   "/applicant",
+  "/candidate-onboarding",
   "/recruiter",
+  "/recruiter/dashboard",
+  "/candidate/dashboard",
   "/candidate/applications",
   "/candidate/profile",
+  "/candidate/jobs",
+  "/candidate/interviews",
+  "/candidate/assessments",
   "/candidate/saved-jobs",
   "/candidate/notifications",
   "/candidate/messages",
   "/recruiter/messages",
+  "/jobs",
 ]);
 
 const JOB_DESTINATION = /^\/jobs\/[A-Za-z0-9-]+(?:\?apply=1)?$/;
+
+function isAllowedDestination(value: string) {
+  return FIXED_DESTINATIONS.has(value) || JOB_DESTINATION.test(value);
+}
 
 export function getSafeAuthReturnTo(
   value: unknown,
@@ -19,7 +30,7 @@ export function getSafeAuthReturnTo(
 ): string {
   if (typeof value !== "string" || value.length > 500) return fallback;
   if (value === "/portal-selection" || value === "/start") return "/start";
-  if (FIXED_DESTINATIONS.has(value) || JOB_DESTINATION.test(value)) {
+  if (isAllowedDestination(value)) {
     return value;
   }
 
@@ -27,7 +38,7 @@ export function getSafeAuthReturnTo(
   if (applicantMatch) {
     try {
       const nested = decodeURIComponent(applicantMatch[1]);
-      if (JOB_DESTINATION.test(nested)) {
+      if (nested !== "/applicant" && isAllowedDestination(nested)) {
         return `/applicant?next=${encodeURIComponent(nested)}`;
       }
     } catch {
