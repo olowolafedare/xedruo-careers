@@ -5,6 +5,7 @@ import { ensureLocalAccount } from "../../../../../../lib/auth/account-store";
 import { createSession } from "../../../../../../lib/auth/session-store";
 import { completeGoogleLink } from "../../../../../../lib/auth/registration-flow";
 import { getHireuoOrigin, openRegistration, REGISTRATION_COOKIE, REGISTRATION_COOKIE_PATH } from "../../../../../../lib/auth/registration-cookie";
+import { resolvePostAuthDestination } from "../../../../../../lib/auth/post-auth-redirect";
 
 function redirectTo(path: string, clearRegistration = false) {
   const response = NextResponse.redirect(new URL(path, getHireuoOrigin()));
