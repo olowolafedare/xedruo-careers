@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
     );
 
     const destination = await resolvePostAuthDestination(
-      completed.accountId,
+      registration.accountId,
       registration.returnTo,
     );
 
