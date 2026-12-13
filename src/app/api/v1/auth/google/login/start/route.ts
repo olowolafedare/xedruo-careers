@@ -12,13 +12,19 @@ import {
 } from "../../../../../../../lib/auth/application-google-login-cookie";
 import { getHireuoOrigin } from "../../../../../../../lib/auth/registration-cookie";
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   try {
+    const body = (await request.json().catch(() => null)) as {
+      returnTo?: unknown;
+      next?: unknown;
+    } | null;
     const callbackUri = new URL(
       "/api/v1/auth/google/login/callback",
       getHireuoOrigin(),
     ).toString();
-    const { transaction, sealed } = createApplicationGoogleLoginTransaction();
+    const { transaction, sealed } = createApplicationGoogleLoginTransaction(
+      body?.returnTo ?? body?.next ?? request.nextUrl.searchParams.get("next"),
+    );
     const result = await centralAuthApplicationGoogleStart(
       callbackUri,
       transaction.state,
