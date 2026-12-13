@@ -2,16 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { getDb } from "../../../../../lib/db";
-import { candidateDocuments } from "../../../../../lib/db/schema";
-import { requireApiUser } from "../../../../../lib/auth/require-api-user";
-import { CentralAuthError } from "../../../../../lib/auth/central-auth";
-import { withCentralAuthErrors } from "../../../../../lib/auth/central-auth-response";
+import { getDb } from "../../../../../../lib/db";
+import { candidateDocuments } from "../../../../../../lib/db/schema";
+import { requireApiUser } from "../../../../../../lib/auth/require-api-user";
+import { CentralAuthError } from "../../../../../../lib/auth/central-auth";
+import { withCentralAuthErrors } from "../../../../../../lib/auth/central-auth-response";
 import {
   buildProfileFromResume,
   BuildProfileError,
-} from "../../../../../lib/ai/build-profile";
-import { aiErrorResponse } from "../../../../../lib/ai/ai-store";
+} from "../../../../../../lib/ai/build-profile";
+import { aiErrorResponse } from "../../../../../../lib/ai/ai-store";
 
 const buildSchema = z.object({
   documentId: z.string().uuid().optional().nullable(),
