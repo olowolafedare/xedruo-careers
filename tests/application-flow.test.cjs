@@ -48,6 +48,111 @@ test("auth return destinations allow job application continuation but reject ext
   assert.equal(getSafeAuthReturnTo("/start"), "/start");
 });
 
+test("auth return destinations preserve dashboard and CV onboarding intent", () => {
+  const { getSafeAuthReturnTo } = require("../src/lib/auth/safe-return-to.ts");
+
+  assert.equal(getSafeAuthReturnTo("/candidate/dashboard"), "/candidate/dashboard");
+  assert.equal(getSafeAuthReturnTo("/recruiter/dashboard"), "/recruiter/dashboard");
+  assert.equal(getSafeAuthReturnTo("/applicant"), "/applicant");
+  assert.equal(
+    getSafeAuthReturnTo("/applicant?next=%2Fcandidate%2Fprofile"),
+    "/applicant?next=%2Fcandidate%2Fprofile",
+  );
+  assert.equal(
+    getSafeAuthReturnTo("/applicant?next=%2Fcandidate%2Fdashboard"),
+    "/applicant?next=%2Fcandidate%2Fdashboard",
+  );
+  // External or protocol-relative nested destinations are rejected.
+  assert.equal(getSafeAuthReturnTo("/applicant?next=https%3A%2F%2Fattacker.example"), "/start");
+  assert.equal(getSafeAuthReturnTo("/applicant?next=%2F%2Fattacker.example"), "/start");
+  assert.equal(getSafeAuthReturnTo("https://attacker.example"), "/start");
+  assert.equal(getSafeAuthReturnTo("/\\attacker.example"), "/start");
+  assert.equal(getSafeAuthReturnTo(undefined), "/start");
+});
+
+test("Google login transaction seals a sanitized return destination", () => {
+  process.env.HIREUO_SESSION_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString("base64");
+  const {
+    createApplicationGoogleLoginTransaction,
+    openApplicationGoogleLoginTransaction,
+  } = require("../src/lib/auth/application-google-login-cookie.ts");
+
+  const applicant = createApplicationGoogleLoginTransaction("/applicant");
+  assert.equal(
+    openApplicationGoogleLoginTransaction(applicant.sealed).returnTo,
+    "/applicant",
+  );
+
+  const dashboard = createApplicationGoogleLoginTransaction("/candidate/dashboard");
+  assert.equal(
+    openApplicationGoogleLoginTransaction(dashboard.sealed).returnTo,
+    "/candidate/dashboard",
+  );
+
+  const malicious = createApplicationGoogleLoginTransaction("//attacker.example/phish");
+  assert.equal(
+    openApplicationGoogleLoginTransaction(malicious.sealed).returnTo,
+    "/start",
+  );
+
+  const none = createApplicationGoogleLoginTransaction();
+  assert.equal(openApplicationGoogleLoginTransaction(none.sealed).returnTo, "/start");
+});
+
+test("post-auth destination sends completed candidates to their profile instead of onboarding", async () => {
+  let onboardingCompleted = true;
+  const schema = {
+    candidateProfiles: {
+      accountId: "candidateProfiles.accountId",
+      onboardingCompleted: "candidateProfiles.onboardingCompleted",
+    },
+  };
+  const db = {
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => [{ onboardingCompleted }],
+        }),
+      }),
+    }),
+  };
+  const { resolvePostAuthDestination } = loadWithMocks(
+    "../src/lib/auth/post-auth-redirect.ts",
+    {
+      "../db": { getDb: () => db },
+      "../db/schema": schema,
+      "drizzle-orm": { eq: () => ({}) },
+    },
+  );
+
+  // Completed candidate aiming at onboarding goes to their profile.
+  assert.equal(
+    await resolvePostAuthDestination("account-1", "/applicant"),
+    "/candidate/profile",
+  );
+  // Incomplete candidate goes to CV onboarding.
+  onboardingCompleted = false;
+  assert.equal(
+    await resolvePostAuthDestination("account-1", "/applicant"),
+    "/applicant",
+  );
+  // Explicit destinations are preserved untouched.
+  assert.equal(
+    await resolvePostAuthDestination("account-1", "/candidate/dashboard"),
+    "/candidate/dashboard",
+  );
+  assert.equal(
+    await resolvePostAuthDestination("account-1", "/jobs/role-123?apply=1"),
+    "/jobs/role-123?apply=1",
+  );
+  // No destination keeps legacy portal routing; external values fall back.
+  assert.equal(await resolvePostAuthDestination("account-1", undefined), "/start");
+  assert.equal(
+    await resolvePostAuthDestination("account-1", "https://attacker.example"),
+    "/start",
+  );
+});
+
 test("application API rejects unauthenticated requests using the HIREUO session guard", async () => {
   const { POST } = loadWithMocks(
     "../src/app/api/v1/applications/route.ts",
