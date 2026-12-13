@@ -20,6 +20,7 @@ import {
 import {
   AiUnavailableError,
   askXedrion,
+  askXedrionExtraction,
   type AiConversationTurn,
 } from "./xedrion-client";
 
@@ -135,7 +136,14 @@ export async function runAiTask(input: {
   jobId?: string | null;
   applicationId?: string | null;
   context?: Record<string, unknown>;
-}): Promise<{ conversationId: string; answer: string }> {
+  extraction?: { cvText: string; timeoutMs?: number };
+}): Promise<{
+  conversationId: string;
+  answer: string;
+  provider: string | null;
+  requestId: string | null;
+  schemaVersion: string | null;
+}> {
   await assertAiRateLimit(input.accountId);
 
   const db = getDb();
