@@ -215,7 +215,7 @@ async function insertSectionRow(
   values: Row,
   sortOrder: number,
 ) {
-  const base = { profileId, ...values, sortOrder };
+  const base = { profileId, ...values, sortOrder } as never;
   switch (section) {
     case "workExperience":
       return db.insert(candidateWorkExperiences).values(base).returning();
