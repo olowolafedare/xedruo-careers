@@ -1,4 +1,5 @@
 import "server-only";
+import { CV_EXTRACTION_SCHEMA_VERSION } from "./cv-profile-extraction";
 
 export class AiUnavailableError extends Error {
   readonly code: "not_configured" | "unreachable" | "bad_response";
@@ -18,6 +19,14 @@ export type AiConversationTurn = {
   content: string;
 };
 
+export type XedrionResult = {
+  answer: string;
+  provider: string | null;
+  requestId: string;
+  schemaVersion: string | null;
+  cached: boolean;
+};
+
 function getApiKey() {
   return (
     process.env.XEDRION_COMPANY_API_KEY?.trim() ||
@@ -35,7 +44,10 @@ function getBaseUrl() {
   return base;
 }
 
-function getTimeoutMs() {
+function getTimeoutMs(override?: number) {
+  if (override !== undefined && Number.isFinite(override)) {
+    if (override >= 2000 && override <= 120000) return Math.trunc(override);
+  }
   const parsed = Number.parseInt(
     process.env.XEDRION_AI_TIMEOUT_MS?.trim() || "",
     10,
@@ -46,15 +58,16 @@ function getTimeoutMs() {
   return 35000;
 }
 
-export function isAiConfigured() {
-  return Boolean(getApiKey());
+function asStringField(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-export async function askXedrion(input: {
+export async function askXedrionDetailed(input: {
   query: string;
   conversation?: AiConversationTurn[];
   responseMode?: "normal" | "code";
-}): Promise<string> {
+  timeoutMs?: number;
+}): Promise<XedrionResult> {
   const apiKey = getApiKey();
   if (!apiKey) {
     throw new AiUnavailableError(
@@ -63,6 +76,8 @@ export async function askXedrion(input: {
     );
   }
 
+  const requestId = crypto.randomUUID();
+
   let response: Response;
   try {
     response = await fetch(`${getBaseUrl()}/api/company-assistant`, {
@@ -70,6 +85,7 @@ export async function askXedrion(input: {
       headers: {
         authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",
+        "x-request-id": requestId,
       },
       body: JSON.stringify({
         query: input.query.slice(0, 17000),
@@ -79,7 +95,7 @@ export async function askXedrion(input: {
         })),
         responseMode: input.responseMode === "code" ? "code" : "normal",
       }),
-      signal: AbortSignal.timeout(getTimeoutMs()),
+      signal: AbortSignal.timeout(getTimeoutMs(input.timeoutMs)),
       cache: "no-store",
     });
   } catch {
@@ -90,7 +106,15 @@ export async function askXedrion(input: {
   }
 
   const result = (await response.json().catch(() => null)) as
-    | { answer?: unknown; error?: unknown }
+    | {
+        answer?: unknown;
+        error?: unknown;
+        provider?: unknown;
+        modelProvider?: unknown;
+        schemaVersion?: unknown;
+        cached?: unknown;
+        requestId?: unknown;
+      }
     | null;
 
   if (!response.ok) {
@@ -111,5 +135,111 @@ export async function askXedrion(input: {
     );
   }
 
-  return answer;
+  return {
+    answer,
+    provider: asStringField(result?.provider) ?? asStringField(result?.modelProvider),
+    requestId: asStringField(result?.requestId) ?? requestId,
+    schemaVersion: asStringField(result?.schemaVersion),
+    cached: result?.cached === true,
+  };
+}
+
+export async function askXedrion(input: {
+  query: string;
+  conversation?: AiConversationTurn[];
+  responseMode?: "normal" | "code";
+  timeoutMs?: number;
+}): Promise<string> {
+  const result = await askXedrionDetailed(input);
+  return result.answer;
+}
+
+/**
+ * Dedicated structured CV extraction against Xedrion's `cv_extraction` task:
+ * strict JSON generation against contract hireuo-cv-extraction/v1, validated
+ * inside Xedrion before responding. The raw CV text is sent only to this
+ * server-to-server endpoint and is never logged here.
+ */
+export async function askXedrionExtraction(input: {
+  cvText: string;
+  timeoutMs?: number;
+}): Promise<XedrionResult> {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    throw new AiUnavailableError(
+      "not_configured",
+      "Xedrion AI is not connected yet. Configure XEDRION_COMPANY_API_KEY in the HIREUO server environment.",
+    );
+  }
+
+  const requestId = crypto.randomUUID();
+
+  let response: Response;
+  try {
+    response = await fetch(`${getBaseUrl()}/api/company-assistant`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+        "x-request-id": requestId,
+      },
+      body: JSON.stringify({
+        task: "cv_extraction",
+        schemaVersion: CV_EXTRACTION_SCHEMA_VERSION,
+        requestId,
+        cvText: input.cvText.slice(0, 30000),
+      }),
+      signal: AbortSignal.timeout(getTimeoutMs(input.timeoutMs)),
+      cache: "no-store",
+    });
+  } catch {
+    throw new AiUnavailableError(
+      "unreachable",
+      "Could not reach Xedrion AI. Please try again or continue manually.",
+    );
+  }
+
+  const result = (await response.json().catch(() => null)) as
+    | {
+        answer?: unknown;
+        error?: unknown;
+        provider?: unknown;
+        schemaVersion?: unknown;
+        requestId?: unknown;
+      }
+    | null;
+
+  if (!response.ok) {
+    throw new AiUnavailableError(
+      "bad_response",
+      typeof result?.error === "string" && result.error.trim()
+        ? result.error.trim().slice(0, 300)
+        : "Xedrion AI could not complete this request. Please try again.",
+    );
+  }
+
+  const answer =
+    typeof result?.answer === "string" ? result.answer.trim() : "";
+  if (!answer) {
+    throw new AiUnavailableError(
+      "bad_response",
+      "Xedrion AI returned an empty response. Please try again.",
+    );
+  }
+
+  const schemaVersion = asStringField(result?.schemaVersion);
+  if (schemaVersion && schemaVersion !== CV_EXTRACTION_SCHEMA_VERSION) {
+    throw new AiUnavailableError(
+      "bad_response",
+      "Xedrion AI returned an unsupported CV extraction schema version. Please try again shortly.",
+    );
+  }
+
+  return {
+    answer,
+    provider: asStringField(result?.provider),
+    requestId: asStringField(result?.requestId) ?? requestId,
+    schemaVersion,
+    cached: false,
+  };
 }
