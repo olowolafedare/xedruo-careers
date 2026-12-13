@@ -408,7 +408,7 @@ export default function CandidateProfilePage() {
           </p>
         </div>
         <Link
-          href="/applicant?next=%2Fcandidate%2Fprofile"
+          href="/applicant"
           className="inline-flex items-center gap-2 self-start rounded-xl bg-[#1746D1] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] sm:self-auto"
         >
           <Sparkles size={15} /> Build from CV <ArrowRight size={15} />
