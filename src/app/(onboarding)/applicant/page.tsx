@@ -399,7 +399,7 @@ export default function ApplicantOnboardingPage() {
                 <div className="mt-6 space-y-3" aria-live="polite">
                   {stageLabels.map((label, index) => {
                     const state =
-                      stage === "done" || index < stageIndex
+                      index < stageIndex
                         ? "done"
                         : index === stageIndex
                           ? "active"
