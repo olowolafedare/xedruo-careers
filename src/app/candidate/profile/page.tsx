@@ -193,8 +193,6 @@ export default function CandidateProfilePage() {
     return () => {
       active = false;
     };
-    // Runs once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function handleSectionChanged(
