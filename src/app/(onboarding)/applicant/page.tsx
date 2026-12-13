@@ -480,7 +480,7 @@ export default function ApplicantOnboardingPage() {
                 </div>
               ) : null}
 
-              {!busy && stage !== "done" ? (
+              {!busy ? (
                 <button
                   type="button"
                   onClick={() => void handleSubmit()}
