@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     if (!code || !registration) return redirectTo("/account?auth_error=oauth_failed");
 
     stage = "code_exchange_and_session";
-    const completed = await completeGoogleLink(
+    await completeGoogleLink(
       code,
       registration.centralIdentityId,
       registration.accountId,
