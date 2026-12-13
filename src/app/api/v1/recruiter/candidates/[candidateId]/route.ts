@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, asc, desc, eq, or } from "drizzle-orm";
 
 import { getDb } from "@/src/lib/db";
 import {
   applications,
+  candidateAwards,
+  candidateCertifications,
+  candidateEducationRecords,
+  candidateLanguages,
+  candidateProfessionalActivities,
   candidateProfiles,
   candidateDocuments,
+  candidateProjects,
+  candidateSkillRecords,
+  candidateWorkExperiences,
   companyMemberships,
   jobs,
   applicationAnswers,
@@ -308,18 +316,70 @@ export const GET = withCentralAuthErrors(async function GET(
       ? {
           ...profile,
           phone: null,
+          contactEmail: null,
           country: null,
           state: null,
+          city: null,
+          linkedinUrl: null,
+          githubUrl: null,
+          portfolioUrl: null,
+          websiteUrl: null,
           yearsExperience: null,
           workplacePreference: null,
           searchTiming: null,
         }
       : profile;
 
+    const profileSections = isPrivateProfile
+      ? null
+      : {
+          workExperience: await db
+            .select()
+            .from(candidateWorkExperiences)
+            .where(eq(candidateWorkExperiences.profileId, profile.id))
+            .orderBy(asc(candidateWorkExperiences.sortOrder)),
+          education: await db
+            .select()
+            .from(candidateEducationRecords)
+            .where(eq(candidateEducationRecords.profileId, profile.id))
+            .orderBy(asc(candidateEducationRecords.sortOrder)),
+          skills: await db
+            .select()
+            .from(candidateSkillRecords)
+            .where(eq(candidateSkillRecords.profileId, profile.id))
+            .orderBy(asc(candidateSkillRecords.sortOrder)),
+          certifications: await db
+            .select()
+            .from(candidateCertifications)
+            .where(eq(candidateCertifications.profileId, profile.id))
+            .orderBy(asc(candidateCertifications.sortOrder)),
+          projects: await db
+            .select()
+            .from(candidateProjects)
+            .where(eq(candidateProjects.profileId, profile.id))
+            .orderBy(asc(candidateProjects.sortOrder)),
+          languages: await db
+            .select()
+            .from(candidateLanguages)
+            .where(eq(candidateLanguages.profileId, profile.id))
+            .orderBy(asc(candidateLanguages.sortOrder)),
+          awards: await db
+            .select()
+            .from(candidateAwards)
+            .where(eq(candidateAwards.profileId, profile.id))
+            .orderBy(asc(candidateAwards.sortOrder)),
+          activities: await db
+            .select()
+            .from(candidateProfessionalActivities)
+            .where(eq(candidateProfessionalActivities.profileId, profile.id))
+            .orderBy(asc(candidateProfessionalActivities.sortOrder)),
+        };
+
     return NextResponse.json({
       success: true,
       isPrivate: isPrivateProfile,
       profile: visibleProfile,
+      profileSections,
       profilePictureUrl,
       documents: isPrivateProfile ? [] : documents,
       applications: candidateApplications,
