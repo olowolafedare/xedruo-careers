@@ -186,3 +186,163 @@ export const PUT = withCentralAuthErrors(async function PUT(request: NextRequest
     );
   }
 });
+
+const PATCH_TEXT_LIMITS: Record<string, number> = {
+  fullName: 150,
+  headline: 250,
+  summary: 4000,
+  phone: 30,
+  contactEmail: 200,
+  country: 100,
+  state: 100,
+  city: 100,
+  linkedinUrl: 500,
+  githubUrl: 500,
+  portfolioUrl: 500,
+  websiteUrl: 500,
+};
+
+const PATCH_URL_FIELDS = new Set([
+  "linkedinUrl",
+  "githubUrl",
+  "portfolioUrl",
+  "websiteUrl",
+]);
+
+export const PATCH = withCentralAuthErrors(async function PATCH(request: NextRequest) {
+  try {
+    const auth = await requireApiUser();
+
+    if (!auth) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 },
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { error: "Profile details are required." },
+        { status: 400 },
+      );
+    }
+
+    const allowedWorkplacePreferences = ["remote", "hybrid", "onsite", "any"];
+    const allowedSearchTimings = [
+      "immediately",
+      "within_2_weeks",
+      "within_1_month",
+      "within_3_months",
+      "exploring",
+    ];
+
+    const patch: Record<string, unknown> = {};
+
+    for (const [field, limit] of Object.entries(PATCH_TEXT_LIMITS)) {
+      if (!(field in body)) continue;
+      const raw = (body as Record<string, unknown>)[field];
+      if (raw === null) {
+        patch[field] = null;
+        continue;
+      }
+      if (typeof raw !== "string") {
+        return NextResponse.json(
+          { error: "One or more profile fields have an invalid type." },
+          { status: 400 },
+        );
+      }
+      const value = raw.trim();
+      if (value.length > limit) {
+        return NextResponse.json(
+          { error: "One or more profile fields are too long." },
+          { status: 400 },
+        );
+      }
+      if (PATCH_URL_FIELDS.has(field) && value) {
+        try {
+          const url = new URL(value);
+          if (!["http:", "https:"].includes(url.protocol)) throw new Error("bad protocol");
+        } catch {
+          return NextResponse.json(
+            { error: "One profile link is not a valid URL." },
+            { status: 400 },
+          );
+        }
+      }
+      patch[field] = value || null;
+    }
+
+    if ("yearsExperience" in body) {
+      const value = (body as Record<string, unknown>).yearsExperience;
+      if (value === null) {
+        patch.yearsExperience = null;
+      } else if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 100) {
+        return NextResponse.json(
+          { error: "Years of experience must be between 0 and 100." },
+          { status: 400 },
+        );
+      } else {
+        patch.yearsExperience = value;
+      }
+    }
+
+    if ("workplacePreference" in body) {
+      const value = (body as Record<string, unknown>).workplacePreference;
+      if (value === null) patch.workplacePreference = null;
+      else if (typeof value !== "string" || !allowedWorkplacePreferences.includes(value)) {
+        return NextResponse.json(
+          { error: "Invalid workplace preference." },
+          { status: 400 },
+        );
+      } else patch.workplacePreference = value;
+    }
+
+    if ("searchTiming" in body) {
+      const value = (body as Record<string, unknown>).searchTiming;
+      if (value === null) patch.searchTiming = null;
+      else if (typeof value !== "string" || !allowedSearchTimings.includes(value)) {
+        return NextResponse.json(
+          { error: "Invalid job search timing." },
+          { status: 400 },
+        );
+      } else patch.searchTiming = value;
+    }
+
+    if (!Object.keys(patch).length) {
+      return NextResponse.json(
+        { error: "No profile changes provided." },
+        { status: 400 },
+      );
+    }
+
+    const now = new Date();
+    const db = getDb();
+
+    const [profile] = await db
+      .insert(candidateProfiles)
+      .values({
+        accountId: auth.account.id,
+        ...(patch as Record<string, never>),
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: candidateProfiles.accountId,
+        set: {
+          ...(patch as Record<string, never>),
+          updatedAt: now,
+        },
+      })
+      .returning();
+
+    return NextResponse.json({ success: true, profile });
+  } catch (error) {
+    if (error instanceof CentralAuthError) throw error;
+    console.error("Candidate profile patch failed:", error);
+
+    return NextResponse.json(
+      { error: "Unable to save candidate profile." },
+      { status: 500 },
+    );
+  }
+});
