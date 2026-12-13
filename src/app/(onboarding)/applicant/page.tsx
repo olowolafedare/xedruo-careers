@@ -72,6 +72,8 @@ function uploadResumeWithProgress(
 export default function ApplicantOnboardingPage() {
   const [loading, setLoading] = useState(true);
   const [signedIn, setSignedIn] = useState(false);
+  const [onboardingCompleted, setOnboardingCompleted] = useState(false);
+  const [continueTo, setContinueTo] = useState<string | null>(null);
   const [existingResumeName, setExistingResumeName] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -102,6 +104,21 @@ export default function ApplicantOnboardingPage() {
           return;
         }
         setSignedIn(profileResponse.ok);
+        const profileData = await profileResponse.json().catch(() => null);
+        if (active && profileData?.profile?.onboardingCompleted) {
+          setOnboardingCompleted(true);
+        }
+        if (active) {
+          const nested = new URLSearchParams(window.location.search).get("next");
+          if (
+            nested &&
+            nested.startsWith("/") &&
+            !nested.startsWith("//") &&
+            !nested.includes("\\")
+          ) {
+            setContinueTo(nested);
+          }
+        }
         if (resumeResponse.ok) {
           const resumeData = await resumeResponse.json().catch(() => null);
           if (resumeData?.success && resumeData.resume?.originalName) {
@@ -299,12 +316,26 @@ export default function ApplicantOnboardingPage() {
                 : "."}
               {" "}You can review and edit every section at any time.
             </p>
-            <Link
-              href="/candidate/profile"
-              className="mt-7 inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#1746D1] px-8 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:bg-[#1237a8]"
-            >
-              View My Profile <ArrowRight size={16} />
-            </Link>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              {continueTo && continueTo !== "/candidate/profile" ? (
+                <Link
+                  href={continueTo}
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#1746D1] px-8 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:bg-[#1237a8]"
+                >
+                  Continue <ArrowRight size={16} />
+                </Link>
+              ) : null}
+              <Link
+                href="/candidate/profile"
+                className={`inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-8 text-sm font-bold transition ${
+                  continueTo && continueTo !== "/candidate/profile"
+                    ? "border border-[#1746D1] bg-white text-[#1746D1] hover:bg-blue-50"
+                    : "bg-[#1746D1] text-white shadow-lg shadow-blue-600/25 hover:bg-[#1237a8]"
+                }`}
+              >
+                View My Profile <ArrowRight size={16} />
+              </Link>
+            </div>
           </section>
         ) : (
           <>
