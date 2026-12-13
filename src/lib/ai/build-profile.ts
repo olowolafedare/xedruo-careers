@@ -20,9 +20,11 @@ import { runAiTask } from "./ai-store";
 import { extractResumeText, truncateForPrompt } from "./cv-text";
 import {
   buildCvExtractionPrompt,
+  CV_EXTRACTION_SCHEMA_VERSION,
   estimateYearsExperience,
   normalizeKeyPart,
-  parseExtractedCvProfile,
+  parseExtractedCvProfileDetailed,
+  type CvExtractionDiagnostics,
   type ExtractedCvProfile,
 } from "./cv-profile-extraction";
 import { AiUnavailableError } from "./xedrion-client";
@@ -41,6 +43,9 @@ export class BuildProfileError extends Error {
   readonly code: string;
   readonly conversationId?: string;
   readonly documentId?: string;
+  readonly diagnostics?: CvExtractionDiagnostics;
+  readonly requestId?: string | null;
+  readonly provider?: string | null;
 
   constructor(input: {
     status: number;
@@ -48,6 +53,9 @@ export class BuildProfileError extends Error {
     message: string;
     conversationId?: string;
     documentId?: string;
+    diagnostics?: CvExtractionDiagnostics;
+    requestId?: string | null;
+    provider?: string | null;
   }) {
     super(input.message);
     this.name = "BuildProfileError";
@@ -55,6 +63,9 @@ export class BuildProfileError extends Error {
     this.code = input.code;
     this.conversationId = input.conversationId;
     this.documentId = input.documentId;
+    this.diagnostics = input.diagnostics;
+    this.requestId = input.requestId;
+    this.provider = input.provider;
   }
 }
 
@@ -677,20 +688,44 @@ export async function buildProfileFromResume(input: {
     }
 
     await setDocumentStatus(document.id, "ai_processing");
-    const { conversationId, answer } = await runAiTask({
-      accountId: input.accountId,
-      kind: "profile_extract",
-      userContent:
-        "Build my HIREUO profile from my uploaded CV. Save the extracted information to my profile.",
-      title: "CV profile build",
-      context: { documentId: document.id },
-      responseMode: "code",
-      query: buildCvExtractionPrompt(truncateForPrompt(text, 14000)),
-    });
+    const cvText = truncateForPrompt(text, 24000);
+    // Dedicated structured-extraction task in Xedrion (contract v1): strict
+    // JSON generation + internal validation, no web search, no answer cache.
+    // Retry after any failure re-enters here with the same saved documentId,
+    // so the CV is re-extracted/re-submitted without a re-upload or duplicates.
+    const { conversationId, answer, provider, requestId, schemaVersion } =
+      await runAiTask({
+        accountId: input.accountId,
+        kind: "profile_extract",
+        userContent:
+          "Build my HIREUO profile from my uploaded CV. Save the extracted information to my profile.",
+        title: "CV profile build",
+        context: { documentId: document.id },
+        responseMode: "code",
+        query: buildCvExtractionPrompt(cvText),
+        extraction: { cvText, timeoutMs: 110000 },
+      });
 
     await setDocumentStatus(document.id, "validating", { conversationId });
-    const extracted = parseExtractedCvProfile(answer);
-    if (!extracted) {
+    const parsed = parseExtractedCvProfileDetailed(answer);
+    if (!parsed.ok) {
+      // Field-level diagnostics for operators; never includes CV text or keys.
+      console.error(
+        "cv_extraction_validation_failed",
+        JSON.stringify({
+          requestId,
+          provider,
+          schemaVersionExpected: CV_EXTRACTION_SCHEMA_VERSION,
+          schemaVersionReceived:
+            schemaVersion ?? parsed.diagnostics.schemaVersionReceived,
+          stage: parsed.diagnostics.stage,
+          truncated: parsed.diagnostics.truncated,
+          responseLength: parsed.diagnostics.responseLength,
+          errors: parsed.diagnostics.errors,
+          documentId: document.id,
+          conversationId,
+        }),
+      );
       await setDocumentStatus(document.id, "failed", {
         error: "invalid_ai_response",
         conversationId,
@@ -702,8 +737,12 @@ export async function buildProfileFromResume(input: {
           "Xedrion AI returned a response we could not validate. Your CV is saved — please retry, or complete your profile manually.",
         conversationId,
         documentId: document.id,
+        diagnostics: parsed.diagnostics,
+        requestId,
+        provider,
       });
     }
+    const extracted = parsed.data;
 
     await setDocumentStatus(document.id, "saving_profile", { conversationId });
     const saved = await saveExtractedCvProfile({
