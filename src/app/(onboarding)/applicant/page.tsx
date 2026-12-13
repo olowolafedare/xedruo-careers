@@ -352,6 +352,22 @@ export default function ApplicantOnboardingPage() {
               </p>
             </div>
 
+            {onboardingCompleted ? (
+              <section className="mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 sm:flex-row sm:items-center">
+                <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
+                  <CheckCircle2 size={18} className="shrink-0" />
+                  Your candidate profile is already complete. Upload a new CV
+                  below only if you want to update it.
+                </p>
+                <Link
+                  href="/candidate/profile"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1746D1] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1237a8]"
+                >
+                  View My Profile <ArrowRight size={15} />
+                </Link>
+              </section>
+            ) : null}
+
             <section className="mt-8 rounded-3xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
               <div
                 role="button"
