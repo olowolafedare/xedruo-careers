@@ -5,6 +5,8 @@ import { connection } from "next/server";
 import Link from "next/link";
 import AccountForm from "./AccountForm";
 import { getSafeAuthReturnTo } from "../../../lib/auth/safe-return-to";
+import { requireApiUser } from "../../../lib/auth/require-api-user";
+import { resolvePostAuthDestination } from "../../../lib/auth/post-auth-redirect";
 
 type AccountPageProps = {
   searchParams: Promise<{
@@ -54,6 +56,25 @@ async function AccountContent({ searchParams }: AccountPageProps) {
     }
 
     redirect(accountUrl.toString());
+  }
+
+  // Already signed in: never show the sign-in form again. Send the user to
+  // their intended destination (candidate-aware for the onboarding page).
+  // A session-validation failure here must not block access to the form.
+  let sessionDestination: string | null = null;
+  try {
+    const auth = await requireApiUser();
+    if (auth) {
+      sessionDestination = await resolvePostAuthDestination(
+        auth.account.id,
+        destination,
+      );
+    }
+  } catch {
+    sessionDestination = null;
+  }
+  if (sessionDestination) {
+    redirect(sessionDestination);
   }
 
   return (
