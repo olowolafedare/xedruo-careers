@@ -222,6 +222,15 @@ function requireField<T extends Record<string, unknown>>(
     .slice(0, maxItems);
 }
 
+function dedupeEntries<T>(items: T[], keyOf: (item: T) => string) {
+  const seen = new Map<string, T>();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!seen.has(key)) seen.set(key, item);
+  }
+  return [...seen.values()];
+}
+
 export const extractedCvProfileSchema = z.object({
   fullName: optString(200),
   headline: optString(250),
@@ -253,35 +262,88 @@ export const extractedCvProfileSchema = z.object({
   workExperience: z
     .array(workExperienceSchema)
     .nullish()
-    .transform((value) => requireField(value ?? [], "company", 30)),
+    .transform((value) =>
+      dedupeEntries(
+        requireField(value ?? [], "company", 30),
+        (item) =>
+          [
+            normalizeKeyPart(item.company),
+            normalizeKeyPart(item.title),
+            item.startDate ?? "",
+          ].join("|"),
+      ),
+    ),
   education: z
     .array(educationSchema)
     .nullish()
-    .transform((value) => requireField(value ?? [], "institution", 20)),
+    .transform((value) =>
+      dedupeEntries(
+        requireField(value ?? [], "institution", 20),
+        (item) =>
+          [
+            normalizeKeyPart(item.institution),
+            normalizeKeyPart(item.degree),
+            item.startDate ?? "",
+          ].join("|"),
+      ),
+    ),
   skills: z
     .array(skillSchema)
     .nullish()
-    .transform((value) => requireField(value ?? [], "name", 80)),
+    .transform((value) =>
+      dedupeEntries(
+        requireField(value ?? [], "name", 80),
+        (item) =>
+          [normalizeKeyPart(item.name), normalizeKeyPart(item.category)].join("|"),
+      ),
+    ),
   certifications: z
     .array(certificationSchema)
     .nullish()
-    .transform((value) => requireField(value ?? [], "name", 30)),
+    .transform((value) =>
+      dedupeEntries(
+        requireField(value ?? [], "name", 30),
+        (item) =>
+          [normalizeKeyPart(item.name), normalizeKeyPart(item.issuer)].join("|"),
+      ),
+    ),
   projects: z
     .array(projectSchema)
     .nullish()
-    .transform((value) => requireField(value ?? [], "name", 30)),
+    .transform((value) =>
+      dedupeEntries(
+        requireField(value ?? [], "name", 30),
+        (item) => [normalizeKeyPart(item.name), item.startDate ?? ""].join("|"),
+      ),
+    ),
   languages: z
     .array(languageSchema)
     .nullish()
-    .transform((value) => requireField(value ?? [], "name", 30)),
+    .transform((value) =>
+      dedupeEntries(
+        requireField(value ?? [], "name", 30),
+        (item) => normalizeKeyPart(item.name),
+      ),
+    ),
   awards: z
     .array(awardSchema)
     .nullish()
-    .transform((value) => requireField(value ?? [], "name", 30)),
+    .transform((value) =>
+      dedupeEntries(
+        requireField(value ?? [], "name", 30),
+        (item) => [normalizeKeyPart(item.name), item.date ?? ""].join("|"),
+      ),
+    ),
   activities: z
     .array(activitySchema)
     .nullish()
-    .transform((value) => requireField(value ?? [], "title", 30)),
+    .transform((value) =>
+      dedupeEntries(
+        requireField(value ?? [], "title", 30),
+        (item) =>
+          [normalizeKeyPart(item.kind), normalizeKeyPart(item.title)].join("|"),
+      ),
+    ),
 });
 
 export type ExtractedCvProfile = z.infer<typeof extractedCvProfileSchema>;

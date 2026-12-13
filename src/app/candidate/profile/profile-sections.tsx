@@ -34,6 +34,7 @@ export type ProfileLike = {
   onboardingCompleted: boolean;
   discoverable: boolean;
   profilePictureKey: string | null;
+  updatedAt?: string;
 };
 
 type FieldConfig = {
