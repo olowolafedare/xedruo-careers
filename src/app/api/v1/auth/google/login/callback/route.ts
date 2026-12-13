@@ -13,6 +13,7 @@ import {
   openApplicationGoogleLoginTransaction,
 } from "../../../../../../../lib/auth/application-google-login-cookie";
 import { getHireuoOrigin } from "../../../../../../../lib/auth/registration-cookie";
+import { resolvePostAuthDestination } from "../../../../../../../lib/auth/post-auth-redirect";
 
 const LOCAL_APPLICATION_SESSION_MS = 24 * 60 * 60 * 1000;
 
@@ -65,7 +66,12 @@ export async function GET(request: NextRequest) {
       userAgent: request.headers.get("user-agent"),
     });
 
-    return clearPendingCookie(redirectTo("/start"));
+    const destination = await resolvePostAuthDestination(
+      account.id,
+      pending.returnTo,
+    );
+
+    return clearPendingCookie(redirectTo(destination));
   } catch (error) {
     if (error instanceof CentralAuthError) {
       console.warn("HIREUO application Google callback rejected by Central Auth:", {
