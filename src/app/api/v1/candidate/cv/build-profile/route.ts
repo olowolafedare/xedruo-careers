@@ -68,6 +68,23 @@ export const POST = withCentralAuthErrors(async function POST(
           requestId: error.requestId,
           provider: error.provider,
           model: error.model,
+          diagnostics: error.upstreamDiagnostics
+            ? {
+                stage: error.upstreamDiagnostics.stage,
+                upstreamStatus: error.upstreamDiagnostics.status,
+                upstreamCode: error.upstreamDiagnostics.upstreamCode,
+                provider: error.upstreamDiagnostics.provider,
+                model: error.upstreamDiagnostics.model,
+                elapsedMs: error.upstreamDiagnostics.elapsedMs,
+                responseJsonParsed: error.upstreamDiagnostics.responseJsonParsed,
+                responseReceived: error.upstreamDiagnostics.responseReceived,
+                responseTruncated: error.upstreamDiagnostics.responseTruncated,
+                jsonParsed: error.upstreamDiagnostics.jsonParsed,
+                schemaValidated: error.upstreamDiagnostics.schemaValidated,
+                validationErrors: error.upstreamDiagnostics.validationErrors,
+                providerAttempts: error.upstreamDiagnostics.providerAttempts,
+              }
+            : error.diagnostics,
         },
         { status: error.status },
       );
