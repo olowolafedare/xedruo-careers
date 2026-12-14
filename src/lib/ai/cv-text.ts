@@ -1,4 +1,5 @@
 import { inflateSync, inflateRawSync } from "node:zlib";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export const MAX_EXTRACTED_RESUME_CHARS = 50000;
 
@@ -9,7 +10,11 @@ const MIME_DOCX =
 
 function normalizeText(value: string) {
   return value
-    .replace(/\u0000/g, "")
+    .replace(/[\p{Cc}\p{Cf}]/gu, (character) =>
+      character === "\n" || character === "\r" || character === "\t"
+        ? character
+        : " ",
+    )
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
@@ -117,7 +122,7 @@ function extractPdfTextRuns(content: string) {
   return runs.join("");
 }
 
-function extractPdfText(bytes: Buffer) {
+function extractPdfTextLegacy(bytes: Buffer) {
   const latin = bytes.toString("latin1");
   const parts: string[] = [];
   let cursor = 0;
@@ -155,6 +160,76 @@ function extractPdfText(bytes: Buffer) {
     if (whole.trim()) parts.push(whole);
   }
   return parts.join("\n");
+}
+
+function hasReadableText(text: string) {
+  const meaningfulCharacters = (text.match(/[\p{L}\p{N}]/gu) ?? []).length;
+  const controlCharacters = (text.match(/[\p{Cc}\p{Cf}]/gu) ?? []).length;
+  return meaningfulCharacters > 0 && controlCharacters / Math.max(text.length, 1) <= 0.02;
+}
+
+async function extractPdfTextWithPdfJs(bytes: Buffer) {
+  const loadingTask = pdfjs.getDocument({
+    data: new Uint8Array(bytes),
+    disableWorker: true,
+    disableFontFace: true,
+    useSystemFonts: true,
+    isEvalSupported: false,
+  });
+  const document = await loadingTask.promise;
+  const parts: string[] = [];
+  let length = 0;
+
+  try {
+    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      for (const item of content.items) {
+        if (!("str" in item) || !item.str) continue;
+        const separator = item.hasEOL ? "\n" : " ";
+        const remaining = MAX_EXTRACTED_RESUME_CHARS - length;
+        if (remaining <= 0) break;
+        const part = `${item.str}${separator}`.slice(0, remaining);
+        parts.push(part);
+        length += part.length;
+      }
+      if (length >= MAX_EXTRACTED_RESUME_CHARS) break;
+    }
+  } finally {
+    await document.destroy();
+  }
+
+  return parts.join("").slice(0, MAX_EXTRACTED_RESUME_CHARS);
+}
+
+async function extractPdfText(bytes: Buffer) {
+  let pdfJsText = "";
+  try {
+    pdfJsText = await extractPdfTextWithPdfJs(bytes);
+  } catch (error) {
+    const legacyText = extractPdfTextLegacy(bytes);
+    if (hasReadableText(legacyText)) {
+      console.warn("resume_pdfjs_parse_failed", JSON.stringify({
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        legacyFallbackUsed: true,
+      }));
+      return normalizeText(legacyText);
+    }
+    if (legacyText) {
+      console.warn("resume_pdf_text_unreadable", JSON.stringify({
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        legacyFallbackUsed: false,
+      }));
+      return "";
+    }
+    throw error;
+  }
+
+  if (hasReadableText(pdfJsText)) return normalizeText(pdfJsText);
+
+  const legacyText = extractPdfTextLegacy(bytes);
+  if (hasReadableText(legacyText)) return normalizeText(legacyText);
+  return "";
 }
 
 function zipEntries(bytes: Buffer) {
@@ -285,12 +360,12 @@ function extractLegacyDocText(bytes: Buffer) {
  * Supports PDF (text-based), DOCX, legacy DOC (best-effort strings), and TXT.
  * Scanned/image-only PDFs return empty text so callers can degrade gracefully.
  */
-export function extractResumeText(bytes: Buffer, mimeType: string): string {
+export async function extractResumeText(bytes: Buffer, mimeType: string): Promise<string> {
   const mime = mimeType.trim().toLowerCase();
   let text = "";
 
   if (mime === MIME_PDF || bytes.subarray(0, 5).toString("ascii") === "%PDF-") {
-    text = extractPdfText(bytes);
+    text = await extractPdfText(bytes);
   } else if (mime === MIME_DOCX || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
     text = extractDocxText(bytes);
   } else if (mime === MIME_DOC) {
