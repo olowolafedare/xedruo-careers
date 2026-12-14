@@ -3,14 +3,29 @@ import { CV_EXTRACTION_SCHEMA_VERSION } from "./cv-profile-extraction";
 
 export class AiUnavailableError extends Error {
   readonly code: "not_configured" | "unreachable" | "bad_response";
+  readonly diagnostics?: {
+    status?: number;
+    upstreamCode?: string;
+    requestId?: string;
+    provider?: string;
+    model?: string;
+    stage?: string;
+    errorName?: string;
+    responseJsonParsed?: boolean;
+    responseReceived?: boolean;
+    validationErrors?: string[];
+    providerAttempts?: Array<Record<string, unknown>>;
+  };
 
   constructor(
     code: "not_configured" | "unreachable" | "bad_response",
     message: string,
+    diagnostics?: AiUnavailableError["diagnostics"],
   ) {
     super(message);
     this.name = "AiUnavailableError";
     this.code = code;
+    this.diagnostics = diagnostics;
   }
 }
 
@@ -22,6 +37,7 @@ export type AiConversationTurn = {
 export type XedrionResult = {
   answer: string;
   provider: string | null;
+  model?: string | null;
   requestId: string;
   schemaVersion: string | null;
   cached: boolean;
@@ -162,6 +178,8 @@ export async function askXedrion(input: {
  */
 export async function askXedrionExtraction(input: {
   cvText: string;
+  documentId?: string;
+  requestId?: string;
   timeoutMs?: number;
 }): Promise<XedrionResult> {
   const apiKey = getApiKey();
@@ -172,7 +190,10 @@ export async function askXedrionExtraction(input: {
     );
   }
 
-  const requestId = crypto.randomUUID();
+  const requestId = input.requestId || crypto.randomUUID();
+  const documentId = input.documentId && /^[0-9a-f-]{36}$/i.test(input.documentId)
+    ? input.documentId
+    : undefined;
 
   let response: Response;
   try {
@@ -182,6 +203,7 @@ export async function askXedrionExtraction(input: {
         authorization: `Bearer ${apiKey}`,
         "content-type": "application/json",
         "x-request-id": requestId,
+        ...(documentId ? { "x-document-id": documentId } : {}),
       },
       body: JSON.stringify({
         task: "cv_extraction",
@@ -192,30 +214,80 @@ export async function askXedrionExtraction(input: {
       signal: AbortSignal.timeout(getTimeoutMs(input.timeoutMs)),
       cache: "no-store",
     });
-  } catch {
+  } catch (error) {
     throw new AiUnavailableError(
       "unreachable",
       "Could not reach Xedrion AI. Please try again or continue manually.",
-    );
+        {
+          requestId,
+          stage: "http_request",
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        },
+      );
   }
 
-  const result = (await response.json().catch(() => null)) as
-    | {
+  const responseBody = await response.json().catch(() => null);
+  const result = responseBody as
+      | {
         answer?: unknown;
         error?: unknown;
+        code?: unknown;
         provider?: unknown;
+        model?: unknown;
         schemaVersion?: unknown;
         requestId?: unknown;
+        validated?: unknown;
+        diagnostics?: unknown;
+        errors?: unknown;
+        providerAttempts?: unknown;
       }
-    | null;
+      | null;
+  const upstreamRequestId = asStringField(result?.requestId) ?? requestId;
+  const diagnosticsRecord = result?.diagnostics && typeof result.diagnostics === "object"
+      ? result.diagnostics as Record<string, unknown>
+      : {};
+  const validationErrors = Array.isArray(result?.errors)
+      ? result.errors.filter((item): item is string => typeof item === "string").slice(0, 20)
+      : Array.isArray(diagnosticsRecord.validationErrors)
+        ? diagnosticsRecord.validationErrors.filter((item): item is string => typeof item === "string").slice(0, 20)
+        : [];
+  const providerAttempts = Array.isArray(result?.providerAttempts)
+      ? result.providerAttempts.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object").slice(0, 5)
+      : [];
 
   if (!response.ok) {
-    throw new AiUnavailableError(
-      "bad_response",
-      typeof result?.error === "string" && result.error.trim()
-        ? result.error.trim().slice(0, 300)
-        : "Xedrion AI could not complete this request. Please try again.",
-    );
+      throw new AiUnavailableError(
+        "bad_response",
+        typeof result?.error === "string" && result.error.trim()
+          ? result.error.trim().slice(0, 300)
+          : "Xedrion AI could not complete this request. Please try again.",
+        {
+          status: response.status,
+          upstreamCode: asStringField(result?.code) ?? undefined,
+          requestId: upstreamRequestId,
+          provider: asStringField(result?.provider) ?? undefined,
+          model: asStringField(result?.model) ?? undefined,
+          stage: asStringField(diagnosticsRecord.stage) ?? undefined,
+          responseJsonParsed: responseBody !== null,
+          responseReceived: true,
+          validationErrors,
+          providerAttempts,
+        },
+      );
+  }
+
+  if (responseBody === null || !result) {
+      throw new AiUnavailableError(
+        "bad_response",
+        "Xedrion AI returned an unreadable response. Please retry.",
+        {
+          status: response.status,
+          requestId,
+          stage: "response_json_parse",
+          responseJsonParsed: false,
+          responseReceived: true,
+        },
+      );
   }
 
   const answer =
@@ -224,21 +296,43 @@ export async function askXedrionExtraction(input: {
     throw new AiUnavailableError(
       "bad_response",
       "Xedrion AI returned an empty response. Please try again.",
+      {
+        status: response.status,
+        requestId: upstreamRequestId,
+        stage: "response_envelope_validation",
+        provider: asStringField(result.provider) ?? undefined,
+        model: asStringField(result.model) ?? undefined,
+        responseJsonParsed: true,
+        responseReceived: true,
+      },
     );
   }
 
   const schemaVersion = asStringField(result?.schemaVersion);
-  if (schemaVersion && schemaVersion !== CV_EXTRACTION_SCHEMA_VERSION) {
+  if (schemaVersion !== CV_EXTRACTION_SCHEMA_VERSION || result.validated !== true) {
     throw new AiUnavailableError(
       "bad_response",
-      "Xedrion AI returned an unsupported CV extraction schema version. Please try again shortly.",
+      "Xedrion AI returned a CV extraction response that did not pass contract validation.",
+      {
+        status: response.status,
+        requestId: upstreamRequestId,
+        provider: asStringField(result.provider) ?? undefined,
+        model: asStringField(result.model) ?? undefined,
+        stage: "response_contract_validation",
+        responseJsonParsed: true,
+        responseReceived: true,
+        validationErrors: schemaVersion !== CV_EXTRACTION_SCHEMA_VERSION
+          ? [`schemaVersion:${schemaVersion ?? "missing"}`]
+          : ["validated_flag_missing_or_false"],
+      },
     );
   }
 
   return {
     answer,
     provider: asStringField(result?.provider),
-    requestId: asStringField(result?.requestId) ?? requestId,
+    model: asStringField(result?.model),
+    requestId: upstreamRequestId,
     schemaVersion,
     cached: false,
   };
