@@ -301,7 +301,7 @@ export async function loadResumeTextForPrompt(input: {
   if (!document) return null;
 
   const bytes = await downloadPrivateFile(document.objectKey);
-  const text = extractResumeText(bytes, document.mimeType);
+  const text = await extractResumeText(bytes, document.mimeType);
   return {
     documentId: document.id,
     originalName: document.originalName,
