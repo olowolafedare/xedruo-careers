@@ -234,7 +234,7 @@ export async function runAiTask(input: {
       conversationId,
       answer,
       provider: upstream.provider,
-      model: upstream.model,
+      model: upstream.model ?? null,
       requestId: upstream.requestId,
       schemaVersion: upstream.schemaVersion,
     };
