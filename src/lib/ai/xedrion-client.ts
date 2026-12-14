@@ -154,6 +154,7 @@ export async function askXedrionDetailed(input: {
   return {
     answer,
     provider: asStringField(result?.provider) ?? asStringField(result?.modelProvider),
+    model: null,
     requestId: asStringField(result?.requestId) ?? requestId,
     schemaVersion: asStringField(result?.schemaVersion),
     cached: result?.cached === true,
