@@ -199,9 +199,11 @@ export default function ApplicantOnboardingPage() {
       setStage("processing");
       const { response, payload } = await buildProfile(documentId);
       if (!response.ok || !payload?.success) {
+        const reference = typeof payload?.requestId === "string"
+          ? ` Reference: ${payload.requestId}.`
+          : "";
         throw new Error(
-          payload?.error ??
-            "We saved your CV, but building your profile failed. Please retry.",
+          `${payload?.error ?? "We saved your CV, but building your profile failed. Please retry."}${reference}`,
         );
       }
 
@@ -224,9 +226,11 @@ export default function ApplicantOnboardingPage() {
       setStage("processing");
       const { response, payload } = await buildProfile(uploadedDocumentId);
       if (!response.ok || !payload?.success) {
+        const reference = typeof payload?.requestId === "string"
+          ? ` Reference: ${payload.requestId}.`
+          : "";
         throw new Error(
-          payload?.error ??
-            "Building your profile failed again. Your CV is saved — please retry shortly.",
+          `${payload?.error ?? "Building your profile failed again. Your CV is saved — please retry shortly."}${reference}`,
         );
       }
       setStage("saving");
