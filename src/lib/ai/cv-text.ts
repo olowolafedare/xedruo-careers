@@ -1,5 +1,4 @@
 import { inflateSync, inflateRawSync } from "node:zlib";
-import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export const MAX_EXTRACTED_RESUME_CHARS = 50000;
 
@@ -169,6 +168,7 @@ function hasReadableText(text: string) {
 }
 
 async function extractPdfTextWithPdfJs(bytes: Buffer) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(bytes),
     disableFontFace: true,
@@ -221,7 +221,12 @@ async function extractPdfText(bytes: Buffer) {
       }));
       return "";
     }
-    throw error;
+
+    console.warn("resume_pdf_extract_failed", JSON.stringify({
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      legacyFallbackUsed: false,
+    }));
+    return "";
   }
 
   if (hasReadableText(pdfJsText)) return normalizeText(pdfJsText);
