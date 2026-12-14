@@ -136,7 +136,12 @@ export async function runAiTask(input: {
   jobId?: string | null;
   applicationId?: string | null;
   context?: Record<string, unknown>;
-  extraction?: { cvText: string; timeoutMs?: number };
+  extraction?: {
+    cvText: string;
+    documentId?: string;
+    requestId?: string;
+    timeoutMs?: number;
+  };
 }): Promise<{
   conversationId: string;
   answer: string;
@@ -190,6 +195,8 @@ export async function runAiTask(input: {
     const upstream = input.extraction
       ? await askXedrionExtraction({
           cvText: input.extraction.cvText,
+          documentId: input.extraction.documentId,
+          requestId: input.extraction.requestId,
           timeoutMs: input.extraction.timeoutMs,
         })
       : {
@@ -199,6 +206,7 @@ export async function runAiTask(input: {
             responseMode: input.responseMode,
           }),
           provider: null,
+          model: null,
           requestId: null,
           schemaVersion: null,
           cached: false,
@@ -225,6 +233,7 @@ export async function runAiTask(input: {
       conversationId,
       answer,
       provider: upstream.provider,
+      model: upstream.model,
       requestId: upstream.requestId,
       schemaVersion: upstream.schemaVersion,
     };
