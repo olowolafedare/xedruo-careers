@@ -146,6 +146,7 @@ export async function runAiTask(input: {
   conversationId: string;
   answer: string;
   provider: string | null;
+  model: string | null;
   requestId: string | null;
   schemaVersion: string | null;
 }> {
