@@ -1,5 +1,6 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 
 import { getDb } from "../db";
@@ -46,6 +47,7 @@ export class BuildProfileError extends Error {
   readonly diagnostics?: CvExtractionDiagnostics;
   readonly requestId?: string | null;
   readonly provider?: string | null;
+  readonly model?: string | null;
 
   constructor(input: {
     status: number;
@@ -56,6 +58,7 @@ export class BuildProfileError extends Error {
     diagnostics?: CvExtractionDiagnostics;
     requestId?: string | null;
     provider?: string | null;
+    model?: string | null;
   }) {
     super(input.message);
     this.name = "BuildProfileError";
@@ -66,6 +69,7 @@ export class BuildProfileError extends Error {
     this.diagnostics = input.diagnostics;
     this.requestId = input.requestId;
     this.provider = input.provider;
+    this.model = input.model;
   }
 }
 
@@ -89,8 +93,12 @@ async function setDocumentStatus(
         ...(status === "completed" ? { aiProcessedAt: new Date() } : {}),
       })
       .where(eq(candidateDocuments.id, documentId));
-  } catch {
-    // Status tracking must never block the actual processing.
+  } catch (error) {
+    console.error("cv_document_status_persistence_failed", JSON.stringify({
+      documentId,
+      attemptedStatus: status,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    }));
   }
 }
 
@@ -644,6 +652,9 @@ export async function buildProfileFromResume(input: {
   accountId: string;
   documentId?: string | null;
 }) {
+  const startedAt = Date.now();
+  const requestId = randomUUID();
+  let stage = "document_lookup";
   const db = getDb();
   const rows = await db
     .select()
@@ -669,7 +680,15 @@ export async function buildProfileFromResume(input: {
     });
   }
 
+  console.info("cv_profile_build_stage", JSON.stringify({
+    requestId,
+    documentId: document.id,
+    stage: "document_selected",
+    elapsedMs: Date.now() - startedAt,
+  }));
+
   try {
+    stage = "text_retrieval";
     await setDocumentStatus(document.id, "extracting_text");
     const bytes = await downloadPrivateFile(document.objectKey);
     const text = extractResumeText(bytes, document.mimeType);
@@ -687,13 +706,29 @@ export async function buildProfileFromResume(input: {
       });
     }
 
+    console.info("cv_profile_build_stage", JSON.stringify({
+      requestId,
+      documentId: document.id,
+      stage: "text_extracted",
+      extractedTextLength: text.length,
+      elapsedMs: Date.now() - startedAt,
+    }));
+
+    stage = "provider_request";
     await setDocumentStatus(document.id, "ai_processing");
     const cvText = truncateForPrompt(text, 24000);
     // Dedicated structured-extraction task in Xedrion (contract v1): strict
     // JSON generation + internal validation, no web search, no answer cache.
     // Retry after any failure re-enters here with the same saved documentId,
     // so the CV is re-extracted/re-submitted without a re-upload or duplicates.
-    const { conversationId, answer, provider, requestId, schemaVersion } =
+    const {
+      conversationId,
+      answer,
+      provider,
+      model,
+      requestId: upstreamRequestId,
+      schemaVersion,
+    } =
       await runAiTask({
         accountId: input.accountId,
         kind: "profile_extract",
@@ -703,9 +738,26 @@ export async function buildProfileFromResume(input: {
         context: { documentId: document.id },
         responseMode: "code",
         query: buildCvExtractionPrompt(cvText),
-        extraction: { cvText, timeoutMs: 110000 },
+        extraction: {
+          cvText,
+          documentId: document.id,
+          requestId,
+          timeoutMs: 110000,
+        },
       });
 
+    stage = "response_validation";
+    console.info("cv_profile_build_stage", JSON.stringify({
+      requestId: upstreamRequestId || requestId,
+      documentId: document.id,
+      conversationId,
+      stage: "xedrion_response_received",
+      provider,
+      model,
+      schemaVersion,
+      responseLength: answer.length,
+      elapsedMs: Date.now() - startedAt,
+    }));
     await setDocumentStatus(document.id, "validating", { conversationId });
     const parsed = parseExtractedCvProfileDetailed(answer);
     if (!parsed.ok) {
@@ -713,8 +765,9 @@ export async function buildProfileFromResume(input: {
       console.error(
         "cv_extraction_validation_failed",
         JSON.stringify({
-          requestId,
+          requestId: upstreamRequestId || requestId,
           provider,
+          model,
           schemaVersionExpected: CV_EXTRACTION_SCHEMA_VERSION,
           schemaVersionReceived:
             schemaVersion ?? parsed.diagnostics.schemaVersionReceived,
@@ -724,6 +777,7 @@ export async function buildProfileFromResume(input: {
           errors: parsed.diagnostics.errors,
           documentId: document.id,
           conversationId,
+          elapsedMs: Date.now() - startedAt,
         }),
       );
       await setDocumentStatus(document.id, "failed", {
@@ -738,12 +792,21 @@ export async function buildProfileFromResume(input: {
         conversationId,
         documentId: document.id,
         diagnostics: parsed.diagnostics,
-        requestId,
+        requestId: upstreamRequestId || requestId,
         provider,
+        model,
       });
     }
     const extracted = parsed.data;
 
+    stage = "profile_persistence";
+    console.info("cv_profile_build_stage", JSON.stringify({
+      requestId: upstreamRequestId || requestId,
+      documentId: document.id,
+      conversationId,
+      stage,
+      elapsedMs: Date.now() - startedAt,
+    }));
     await setDocumentStatus(document.id, "saving_profile", { conversationId });
     const saved = await saveExtractedCvProfile({
       accountId: input.accountId,
@@ -752,10 +815,21 @@ export async function buildProfileFromResume(input: {
     });
 
     await setDocumentStatus(document.id, "completed", { conversationId });
+    console.info("cv_profile_build_stage", JSON.stringify({
+      requestId: upstreamRequestId || requestId,
+      documentId: document.id,
+      conversationId,
+      stage: "completed",
+      profileSaved: true,
+      elapsedMs: Date.now() - startedAt,
+    }));
 
     return {
       documentId: document.id,
       conversationId,
+      requestId: upstreamRequestId || requestId,
+      provider,
+      model,
       profile: saved.profile,
       counts: saved.counts,
       basicsUpdated: saved.basicsUpdated,
@@ -764,6 +838,23 @@ export async function buildProfileFromResume(input: {
   } catch (error) {
     if (error instanceof BuildProfileError) throw error;
     if (error instanceof AiUnavailableError) {
+      console.error("cv_profile_build_upstream_failed", JSON.stringify({
+        requestId: error.diagnostics?.requestId || requestId,
+        documentId: document.id,
+        stage,
+        elapsedMs: Date.now() - startedAt,
+        errorCode: error.code,
+        upstreamStatus: error.diagnostics?.status,
+        upstreamCode: error.diagnostics?.upstreamCode,
+        provider: error.diagnostics?.provider,
+        model: error.diagnostics?.model,
+        upstreamStage: error.diagnostics?.stage,
+        errorName: error.diagnostics?.errorName,
+        responseJsonParsed: error.diagnostics?.responseJsonParsed,
+        responseReceived: error.diagnostics?.responseReceived,
+        validationErrors: error.diagnostics?.validationErrors,
+        providerAttempts: error.diagnostics?.providerAttempts,
+      }));
       await setDocumentStatus(document.id, "failed", {
         error: error.code,
       });
@@ -772,8 +863,18 @@ export async function buildProfileFromResume(input: {
         code: error.code,
         message: error.message,
         documentId: document.id,
+        requestId: error.diagnostics?.requestId || requestId,
+        provider: error.diagnostics?.provider,
+        model: error.diagnostics?.model,
       });
     }
+    console.error("cv_profile_build_failed", JSON.stringify({
+      requestId,
+      documentId: document.id,
+      stage,
+      elapsedMs: Date.now() - startedAt,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    }));
     await setDocumentStatus(document.id, "failed", {
       error: "processing_failed",
     });
