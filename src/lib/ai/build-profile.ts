@@ -45,6 +45,7 @@ export class BuildProfileError extends Error {
   readonly conversationId?: string;
   readonly documentId?: string;
   readonly diagnostics?: CvExtractionDiagnostics;
+  readonly upstreamDiagnostics?: AiUnavailableError["diagnostics"];
   readonly requestId?: string | null;
   readonly provider?: string | null;
   readonly model?: string | null;
@@ -56,6 +57,7 @@ export class BuildProfileError extends Error {
     conversationId?: string;
     documentId?: string;
     diagnostics?: CvExtractionDiagnostics;
+    upstreamDiagnostics?: AiUnavailableError["diagnostics"];
     requestId?: string | null;
     provider?: string | null;
     model?: string | null;
@@ -67,6 +69,7 @@ export class BuildProfileError extends Error {
     this.conversationId = input.conversationId;
     this.documentId = input.documentId;
     this.diagnostics = input.diagnostics;
+    this.upstreamDiagnostics = input.upstreamDiagnostics;
     this.requestId = input.requestId;
     this.provider = input.provider;
     this.model = input.model;
@@ -691,7 +694,7 @@ export async function buildProfileFromResume(input: {
     stage = "text_retrieval";
     await setDocumentStatus(document.id, "extracting_text");
     const bytes = await downloadPrivateFile(document.objectKey);
-    const text = extractResumeText(bytes, document.mimeType);
+    const text = await extractResumeText(bytes, document.mimeType);
 
     if (!text.trim()) {
       await setDocumentStatus(document.id, "failed", {
@@ -863,6 +866,7 @@ export async function buildProfileFromResume(input: {
         code: error.code,
         message: error.message,
         documentId: document.id,
+        upstreamDiagnostics: error.diagnostics,
         requestId: error.diagnostics?.requestId || requestId,
         provider: error.diagnostics?.provider,
         model: error.diagnostics?.model,
