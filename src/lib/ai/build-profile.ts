@@ -714,12 +714,21 @@ export async function buildProfileFromResume(input: {
       documentId: document.id,
       stage: "text_extracted",
       extractedTextLength: text.length,
+      extractedWordCount: (text.match(/[\p{L}\p{N}]+/gu) ?? []).length,
+      extractedControlCharacterCount: (text.match(/[\p{Cc}\p{Cf}]/gu) ?? []).length,
       elapsedMs: Date.now() - startedAt,
     }));
 
     stage = "provider_request";
     await setDocumentStatus(document.id, "ai_processing");
     const cvText = truncateForPrompt(text, 24000);
+    console.info("cv_profile_build_stage", JSON.stringify({
+      requestId,
+      documentId: document.id,
+      stage: "provider_request",
+      promptTextLength: cvText.length,
+      elapsedMs: Date.now() - startedAt,
+    }));
     // Dedicated structured-extraction task in Xedrion (contract v1): strict
     // JSON generation + internal validation, no web search, no answer cache.
     // Retry after any failure re-enters here with the same saved documentId,
