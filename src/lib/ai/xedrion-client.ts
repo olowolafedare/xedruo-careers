@@ -10,9 +10,13 @@ export class AiUnavailableError extends Error {
     provider?: string;
     model?: string;
     stage?: string;
+    elapsedMs?: number;
     errorName?: string;
     responseJsonParsed?: boolean;
     responseReceived?: boolean;
+    responseTruncated?: boolean;
+    jsonParsed?: boolean | null;
+    schemaValidated?: boolean;
     validationErrors?: string[];
     providerAttempts?: Array<Record<string, unknown>>;
   };
@@ -254,7 +258,9 @@ export async function askXedrionExtraction(input: {
         : [];
   const providerAttempts = Array.isArray(result?.providerAttempts)
       ? result.providerAttempts.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object").slice(0, 5)
-      : [];
+      : Array.isArray(diagnosticsRecord.attempts)
+        ? diagnosticsRecord.attempts.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object").slice(0, 5)
+        : [];
 
   if (!response.ok) {
       throw new AiUnavailableError(
@@ -269,8 +275,16 @@ export async function askXedrionExtraction(input: {
           provider: asStringField(result?.provider) ?? undefined,
           model: asStringField(result?.model) ?? undefined,
           stage: asStringField(diagnosticsRecord.stage) ?? undefined,
+          elapsedMs: typeof diagnosticsRecord.elapsedMs === "number"
+            ? diagnosticsRecord.elapsedMs
+            : undefined,
           responseJsonParsed: responseBody !== null,
           responseReceived: true,
+          responseTruncated: diagnosticsRecord.responseTruncated === true,
+          jsonParsed: typeof diagnosticsRecord.jsonParsed === "boolean"
+            ? diagnosticsRecord.jsonParsed
+            : null,
+          schemaValidated: diagnosticsRecord.schemaValidated === true,
           validationErrors,
           providerAttempts,
         },

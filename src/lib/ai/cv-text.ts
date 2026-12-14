@@ -171,7 +171,6 @@ function hasReadableText(text: string) {
 async function extractPdfTextWithPdfJs(bytes: Buffer) {
   const loadingTask = pdfjs.getDocument({
     data: new Uint8Array(bytes),
-    disableWorker: true,
     disableFontFace: true,
     useSystemFonts: true,
     isEvalSupported: false,
