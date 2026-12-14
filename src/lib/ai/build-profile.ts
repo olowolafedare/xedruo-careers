@@ -729,10 +729,7 @@ export async function buildProfileFromResume(input: {
       promptTextLength: cvText.length,
       elapsedMs: Date.now() - startedAt,
     }));
-    // Dedicated structured-extraction task in Xedrion (contract v1): strict
-    // JSON generation + internal validation, no web search, no answer cache.
-    // Retry after any failure re-enters here with the same saved documentId,
-    // so the CV is re-extracted/re-submitted without a re-upload or duplicates.
+
     const {
       conversationId,
       answer,
