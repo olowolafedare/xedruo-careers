@@ -9,6 +9,7 @@ import {
   requireAiAuth,
   runAiTask,
 } from "@/src/lib/ai/ai-store";
+import { splitJobDraft } from "@/src/lib/ai/job-draft";
 
 const jobDescriptionSchema = z.object({
   title: z.string().trim().min(1).max(200),
@@ -43,7 +44,12 @@ export const POST = withCentralAuthErrors(async function POST(
       title: `Job description: ${title}`,
       query: [
         "Create a professional, inclusive and practical job description for an employer using Xedruo Career.",
-        "Return only the finished job description, with clear sections for role summary, responsibilities, required qualifications, experience and skills.",
+        "Return exactly three sections and nothing else. Start each section with its heading, alone on its own line, written exactly like this:",
+        "JOB DESCRIPTION",
+        "KEY RESPONSIBILITIES",
+        "REQUIRED QUALIFICATIONS AND SKILLS",
+        "Under JOB DESCRIPTION, write two or three short paragraphs summarising the role. Do not list responsibilities or qualifications there.",
+        "Under KEY RESPONSIBILITIES and under REQUIRED QUALIFICATIONS AND SKILLS, write one short item per line, without sub-headings.",
         "Do not invent salary, benefits, location, company details, application deadlines or requirements that the employer has not supplied.",
         "Use the employer's notes as the source of truth. Improve clarity and structure without changing the intended role.",
         "",
@@ -55,7 +61,7 @@ export const POST = withCentralAuthErrors(async function POST(
     return NextResponse.json({
       success: true,
       conversationId,
-      description: answer,
+      ...splitJobDraft(answer),
     });
   } catch (error) {
     if (error instanceof CentralAuthError) throw error;
