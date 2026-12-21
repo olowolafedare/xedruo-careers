@@ -1,34 +1,28 @@
 export interface WhatJobsJob {
-  id: string;
   title: string;
-  company: string;
-  description: string;
   location: string;
-  salary?: string;
-  salary_min?: number;
-  salary_max?: number;
-  salary_currency?: string;
-  job_type?: string;
-  workplace_type?: string;
-  experience_level?: string;
   url: string;
-  apply_url?: string;
-  published_at?: string;
-  expires_at?: string;
-  categories?: string[];
-  skills?: string[];
-  city?: string;
-  state?: string;
-  country?: string;
-  raw?: Record<string, unknown>;
+  snippet: string;
+  age?: string;
+  age_days?: number;
+  salary?: string;
+  logo?: string;
+  company: string;
+  postcode?: string;
+  job_type?: string;
 }
 
 export interface WhatJobsApiResponse {
-  jobs: WhatJobsJob[];
+  data: WhatJobsJob[];
   total?: number;
-  page?: number;
-  limit?: number;
-  has_more?: boolean;
+  per_page?: number;
+  to?: number;
+  current_page?: number;
+  last_page?: number;
+  first_page_url?: string;
+  last_page_url?: string;
+  from?: number;
+  path?: string;
 }
 
 export interface WhatJobsSearchParams {
