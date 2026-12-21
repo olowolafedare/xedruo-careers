@@ -33,7 +33,11 @@ export default async function AdminPage() {
       .limit(1),
   ]);
 
-  const whatjobsProviderRow = whatjobsProvider;
+  const whatjobsProviderRow = (whatjobsProvider as unknown as Array<{
+    id: string;
+    lastSyncedAt: Date | null;
+    syncFrequencyHours: number;
+  }>)[0];
   const whatjobsJobCount = whatjobsProviderRow
     ? (
         await db
