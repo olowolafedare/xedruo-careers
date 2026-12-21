@@ -1,0 +1,84 @@
+import { BaseJobProvider } from "@/src/lib/job-providers/base-provider";
+import type { MappedJobData, ProviderFetchParams, ProviderJob } from "@/src/lib/job-providers/types";
+import { whatjobsClient } from "./client";
+import { normalizeWhatJobsJob } from "./normalizer";
+import type { WhatJobsJob } from "./types";
+
+export class WhatJobsProvider extends BaseJobProvider {
+  id = "whatjobs";
+  name = "WhatJobs";
+  slug = "whatjobs";
+  baseUrl = "https://api.whatjobs.com";
+  apiEndpoint = "/api/v1/jobs.json";
+  isActive = true;
+  syncFrequencyHours = 24;
+
+  async fetchJobs(params?: ProviderFetchParams): Promise<ProviderJob[]> {
+    const allJobs: ProviderJob[] = [];
+    let page = params?.page ?? 1;
+    const limit = params?.limit ?? 50;
+    const maxPages = 10;
+
+    while (page <= maxPages) {
+      try {
+        const response = await whatjobsClient.searchJobs({
+          keyword: params?.keyword,
+          location: params?.location ?? params?.country,
+          radius: 50,
+          limit,
+          page,
+        });
+
+        const jobs = (response.jobs ?? []).map(normalizeWhatJobsJob);
+        allJobs.push(...jobs);
+
+        if (!response.has_more || jobs.length === 0) break;
+        page++;
+      } catch (error) {
+        console.error(`WhatJobs fetch error on page ${page}:`, error);
+        break;
+      }
+    }
+
+    return allJobs;
+  }
+
+  mapToHireuo(providerJob: ProviderJob): MappedJobData {
+    const countrySlug = providerJob.country.toLowerCase().replace(/\s+/g, "-");
+
+    return {
+      title: providerJob.title,
+      slug: this.generateSlug(providerJob.title),
+      description: providerJob.description,
+      responsibilities: providerJob.responsibilities,
+      requirements: providerJob.requirements,
+      employmentType: providerJob.employmentType,
+      workplaceType: providerJob.workplaceType,
+      location: providerJob.location,
+      countryId: undefined,
+      salaryMin: providerJob.salaryMin,
+      salaryMax: providerJob.salaryMax,
+      salaryCurrency: providerJob.salaryCurrency ?? "CAD",
+      experienceLevel: providerJob.experienceLevel,
+      openings: 1,
+      applicationDeadline: providerJob.expiresAt,
+      originalJobUrl: providerJob.externalUrl,
+      applicationUrl: providerJob.applicationUrl,
+      originalPublishedAt: providerJob.publishedAt,
+      industrySlugs: providerJob.industries?.map(i => i.toLowerCase().replace(/\s+/g, "-")),
+      skillSlugs: providerJob.skills?.map(s => s.toLowerCase().replace(/\s+/g, "-")),
+      remoteEligibleCountries:
+        providerJob.workplaceType === "remote" ? [countrySlug] : undefined,
+      metaTitle: `${providerJob.title} at ${providerJob.companyName} | Hireuo`,
+      metaDescription: providerJob.description.slice(0, 160),
+    };
+  }
+
+  async testConnection(): Promise<boolean> {
+    return whatjobsClient.testConnection();
+  }
+
+  static fromWhatJobsJob(job: WhatJobsJob): ProviderJob {
+    return normalizeWhatJobsJob(job);
+  }
+}
