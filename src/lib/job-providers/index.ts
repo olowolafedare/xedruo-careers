@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 
 type ProviderConstructor = new () => BaseJobProvider;
 
-const providerClasses: Map<string, ProviderConstructor> = new Map([
+const providerClasses: Map<string, ProviderConstructor> = new Map<string, ProviderConstructor>([
   ["jobberman", JobbermanProvider],
   ["whatjobs", WhatJobsProvider],
 ]);
