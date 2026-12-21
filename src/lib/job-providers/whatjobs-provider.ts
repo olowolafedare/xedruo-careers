@@ -24,7 +24,7 @@ export class WhatJobsProvider extends BaseJobProvider {
       try {
         const { response, publisherId } = await whatjobsClient.searchJobs(countryCode, {
           keyword: params?.keyword,
-          location: params?.location ?? params?.country,
+          location: params?.country,
           radius: 50,
           limit,
           page,
