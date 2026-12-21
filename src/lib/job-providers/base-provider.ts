@@ -224,7 +224,9 @@ export abstract class BaseJobProvider implements JobProvider {
             result.jobsCreated++;
           }
         } catch (jobError) {
-          result.errors.push(`Job ${providerJob.externalId}: ${jobError instanceof Error ? jobError.message : String(jobError)}`);
+          const err = jobError as { message?: string; cause?: { message?: string; code?: string }; code?: string };
+          const detail = err?.cause?.message ?? err?.message ?? String(jobError);
+          result.errors.push(`Job ${providerJob.externalId}: ${detail}${err?.code ? ` [code=${err.code}]` : ""}`);
         }
       }
 
