@@ -67,7 +67,7 @@ function sanitizeSalary(info: SalaryInfo): SalaryInfo {
 }
 
 function extractJobId(url: string): string | null {
-  const match = url.match(/cpl__(\d+)__\d+/);
+  const match = url.match(/cpl__(\d+)__[^/?&]+/);
   if (match) return match[1];
   try {
     const u = new URL(url);
