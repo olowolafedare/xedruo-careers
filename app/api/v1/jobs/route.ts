@@ -247,6 +247,7 @@ export async function GET(request: NextRequest) {
     if (countryFilter && countryFilter !== "all") {
       dbConditions.push(eq(jobs.countryId, countryFilter));
     }
+    const [totalResult, dbJobRows] = await Promise.all([
       db
         .select({ total: count() })
         .from(jobs)
