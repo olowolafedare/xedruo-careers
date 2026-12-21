@@ -18,80 +18,93 @@ const { normalizeWhatJobsJob } = require("../src/lib/integrations/whatjobs/norma
 
 test("normalizeWhatJobsJob maps all fields correctly", () => {
   const source = {
-    id: "wj-123",
     title: "Software Engineer",
     company: "Acme Corp",
-    description: "Build great things",
+    snippet: "<h3>Build great things</h3><p>with care</p>",
     location: "Toronto, ON",
-    city: "Toronto",
-    state: "ON",
-    country: "CA",
+    salary: "$80,000 - $120,000 CAD annual",
     job_type: "full-time",
-    workplace_type: "remote",
-    salary_min: 80000,
-    salary_max: 120000,
-    salary_currency: "CAD",
-    experience_level: "mid",
-    url: "https://en-ca.whatjobs.com/job/123",
-    apply_url: "https://en-ca.whatjobs.com/apply/123",
-    published_at: "2024-01-15T09:00:00Z",
-    expires_at: "2024-02-15T09:00:00Z",
-    categories: ["Technology", "Engineering"],
-    skills: ["TypeScript", "React"],
-    raw: { foo: "bar" },
+    url: "https://en-ca.whatjobs.com/pub_api__cpl__123__8133?utm_source=8133",
+    age_days: 10,
+    postcode: "M5V 2T6",
+  };
+
+  const result = normalizeWhatJobsJob(source, "CA", "8133");
+  const expectedPublishedAt = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+
+  assert.equal(result.externalId, "123");
+  assert.equal(result.title, "Software Engineer");
+  assert.equal(result.companyName, "Acme Corp");
+  assert.equal(result.description, "Build great things with care");
+  assert.equal(result.location, "Toronto, ON");
+  assert.equal(result.city, undefined);
+  assert.equal(result.state, undefined);
+  assert.equal(result.country, "CA");
+  assert.equal(result.employmentType, "full_time");
+  assert.equal(result.workplaceType, "onsite");
+  assert.equal(result.salaryMin, 80000);
+  assert.equal(result.salaryMax, 120000);
+  assert.equal(result.salaryCurrency, "CAD");
+  assert.equal(result.experienceLevel, undefined);
+  assert.equal(result.externalUrl, source.url);
+  assert.equal(result.applicationUrl, source.url);
+  assert.ok(Math.abs(result.publishedAt.getTime() - expectedPublishedAt.getTime()) < 1000);
+  assert.equal(result.expiresAt, undefined);
+  assert.equal(result.industries, undefined);
+  assert.equal(result.skills, undefined);
+  assert.equal(result.sourceCountry, "CA");
+  assert.equal(result.sourcePublisherId, "8133");
+  assert.equal(result.rawData.sourceCountry, "CA");
+  assert.equal(result.rawData.sourcePublisherId, "8133");
+  assert.equal(result.rawData.sourceProvider, "whatjobs");
+  assert.equal(result.rawData.title, "Software Engineer");
+});
+
+test("normalizeWhatJobsJob clamps invalid salary ranges to satisfy the DB check constraint", () => {
+  const source = {
+    title: "Engineer",
+    company: "Co",
+    snippet: "<p>desc</p>",
+    location: "Toronto",
+    salary: "$100,000 - $0",
+    job_type: "full-time",
+    url: "https://en-ca.whatjobs.com/pub_api__cpl__999__8133",
+    age_days: 1,
   };
 
   const result = normalizeWhatJobsJob(source, "CA", "8133");
 
-  assert.equal(result.externalId, "wj-123");
-  assert.equal(result.title, "Software Engineer");
-  assert.equal(result.companyName, "Acme Corp");
-  assert.equal(result.description, "Build great things");
-  assert.equal(result.location, "Toronto, ON");
-  assert.equal(result.city, "Toronto");
-  assert.equal(result.state, "ON");
-  assert.equal(result.country, "CA");
-  assert.equal(result.employmentType, "full_time");
-  assert.equal(result.workplaceType, "remote");
-  assert.equal(result.salaryMin, 80000);
-  assert.equal(result.salaryMax, 120000);
-  assert.equal(result.salaryCurrency, "CAD");
-  assert.equal(result.experienceLevel, "mid");
-  assert.equal(result.externalUrl, "https://en-ca.whatjobs.com/job/123");
-  assert.equal(result.applicationUrl, "https://en-ca.whatjobs.com/apply/123");
-  assert.deepEqual(result.industries, ["Technology", "Engineering"]);
-  assert.deepEqual(result.skills, ["TypeScript", "React"]);
-  assert.equal(result.sourceCountry, "CA");
-  assert.equal(result.sourcePublisherId, "8133");
-  assert.deepEqual(result.rawData.sourceCountry, "CA");
-  assert.deepEqual(result.rawData.sourcePublisherId, "8133");
-  assert.deepEqual(result.rawData.sourceProvider, "whatjobs");
+  assert.ok(result.salaryMin !== undefined, "salaryMin should be set");
+  assert.ok(result.salaryMax !== undefined, "salaryMax should be set");
+  assert.ok(result.salaryMax >= result.salaryMin, "salaryMax must be >= salaryMin");
+  assert.ok(result.salaryMin >= 0 && result.salaryMax >= 0, "salaries must be non-negative");
 });
 
 test("normalizeWhatJobsJob defaults missing fields", () => {
   const source = {
-    id: "wj-456",
     title: "Designer",
     company: "Design Co",
-    description: "Make it pretty",
-    url: "https://en-ca.whatjobs.com/job/456",
+    snippet: "",
+    url: "https://en-ca.whatjobs.com/pub_api__cpl__456__8133",
   };
 
   const result = normalizeWhatJobsJob(source, "GB", "gb-publisher-id");
 
-  assert.equal(result.externalId, "wj-456");
+  assert.equal(result.externalId, "456");
   assert.equal(result.title, "Designer");
   assert.equal(result.companyName, "Design Co");
-  assert.equal(result.description, "Make it pretty");
+  assert.equal(result.description, "");
   assert.equal(result.location, "");
   assert.equal(result.country, "GB");
   assert.equal(result.employmentType, "full_time");
   assert.equal(result.workplaceType, "onsite");
-  assert.equal(result.salaryCurrency, "CAD");
+  assert.equal(result.salaryMin, undefined);
+  assert.equal(result.salaryMax, undefined);
+  assert.equal(result.salaryCurrency, undefined);
   assert.equal(result.experienceLevel, undefined);
-  assert.equal(result.applicationUrl, undefined);
+  assert.equal(result.applicationUrl, source.url);
   assert.equal(result.expiresAt, undefined);
   assert.equal(result.sourceCountry, "GB");
   assert.equal(result.sourcePublisherId, "gb-publisher-id");
-  assert.deepEqual(result.rawData, { sourceCountry: "GB", sourcePublisherId: "gb-publisher-id", sourceProvider: "whatjobs" });
+  assert.deepEqual(result.rawData, { sourceCountry: "GB", sourcePublisherId: "gb-publisher-id", sourceProvider: "whatjobs", title: "Designer", company: "Design Co", snippet: "", url: source.url });
 });

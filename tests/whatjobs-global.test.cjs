@@ -130,8 +130,9 @@ test("client: per-country search uses correct publisher ID and visitor IP/UA", a
         countryPublishersSeen.push({ country: "CA", publisher: "8133" });
         return new Response(
           JSON.stringify({
-            jobs: [{ id: "wj-ca-1", title: "Software Engineer", company: "CA Corp", description: "CA job", location: "Toronto", url: "https://en-ca.whatjobs.com/job/1" }],
-            has_more: false,
+            data: [{ title: "Software Engineer", company: "CA Corp", snippet: "<p>CA job</p>", location: "Toronto", url: "https://en-ca.whatjobs.com/pub_api__cpl__ca-1__8133", job_type: "full-time", age_days: 1 }],
+            total: 1,
+            per_page: 10,
           }),
           { headers: { "content-type": "application/json" } },
         );
@@ -143,8 +144,9 @@ test("client: per-country search uses correct publisher ID and visitor IP/UA", a
         countryPublishersSeen.push({ country: "GB", publisher: "gb-123" });
         return new Response(
           JSON.stringify({
-            jobs: [{ id: "wj-gb-1", title: "Developer", company: "UK Ltd", description: "UK job", location: "London", url: "https://en-gb.whatjobs.com/job/1" }],
-            has_more: false,
+            data: [{ title: "Developer", company: "UK Ltd", snippet: "<p>UK job</p>", location: "London", url: "https://en-gb.whatjobs.com/pub_api__cpl__gb-1__gb-123", job_type: "contract", age_days: 2 }],
+            total: 1,
+            per_page: 10,
           }),
           { headers: { "content-type": "application/json" } },
         );
@@ -156,8 +158,9 @@ test("client: per-country search uses correct publisher ID and visitor IP/UA", a
         countryPublishersSeen.push({ country: "US", publisher: "us-456" });
         return new Response(
           JSON.stringify({
-            jobs: [{ id: "wj-us-1", title: "Engineer", company: "US Inc", description: "US job", location: "New York", url: "https://en-us.whatjobs.com/job/1" }],
-            has_more: false,
+            data: [{ title: "Engineer", company: "US Inc", snippet: "<p>US job</p>", location: "New York", url: "https://en-us.whatjobs.com/pub_api__cpl__us-1__us-456", job_type: "full-time", age_days: 3 }],
+            total: 1,
+            per_page: 10,
           }),
           { headers: { "content-type": "application/json" } },
         );
@@ -175,7 +178,7 @@ test("client: per-country search uses correct publisher ID and visitor IP/UA", a
     });
 
     assert.equal(caResult.publisherId, "8133");
-    assert.equal(caResult.response.jobs[0].title, "Software Engineer");
+    assert.equal(caResult.response.data[0].title, "Software Engineer");
 
     // Verify the request used CA publisher ID and Nigerian visitor IP
     const caCall = fetch.calls.find((c) => c.url.includes("publisher=8133"));
@@ -205,14 +208,14 @@ test("client: per-country search uses correct publisher ID and visitor IP/UA", a
       headers: new Headers({ "CF-Connecting-IP": "1.2.3.4" }),
     });
     assert.equal(ukResult.publisherId, "gb-123");
-    assert.equal(ukResult.response.jobs[0].title, "Developer");
+    assert.equal(ukResult.response.data[0].title, "Developer");
 
     // US search uses US publisher ID
     const usResult = await clientMod.whatjobsClient.searchJobs("US", {
       headers: new Headers({ "CF-Connecting-IP": "5.6.7.8" }),
     });
     assert.equal(usResult.publisherId, "us-456");
-    assert.equal(usResult.response.jobs[0].title, "Engineer");
+    assert.equal(usResult.response.data[0].title, "Engineer");
 
     // Verify each country used its own publisher ID - no cross-country usage
     const publishers = fetch.calls.map((c) => {
@@ -249,8 +252,9 @@ test("client: All Countries queries every enabled configured country", async () 
       response: () =>
         new Response(
           JSON.stringify({
-            jobs: [{ id: "wj-1", title: "Job", company: "Co", description: "desc", location: "City", url: "https://example.com/job/1" }],
-            has_more: false,
+            data: [{ title: "Job", company: "Co", snippet: "<p>desc</p>", location: "City", url: "https://example.com/pub_api__cpl__1__8133" }],
+            total: 1,
+            per_page: 10,
           }),
           { headers: { "content-type": "application/json" } },
         ),
@@ -294,8 +298,9 @@ test("client: partial API failures do not destroy successful country results", a
       response: () =>
         new Response(
           JSON.stringify({
-            jobs: [{ id: "wj-ca-1", title: "CA Job", company: "CA Corp", description: "CA job", location: "Toronto", url: "https://en-ca.whatjobs.com/job/1" }],
-            has_more: false,
+            data: [{ title: "CA Job", company: "CA Corp", snippet: "<p>CA job</p>", location: "Toronto", url: "https://en-ca.whatjobs.com/pub_api__cpl__ca-1__8133", job_type: "full-time", age_days: 1 }],
+            total: 1,
+            per_page: 10,
           }),
           { headers: { "content-type": "application/json" } },
         ),
@@ -313,8 +318,9 @@ test("client: partial API failures do not destroy successful country results", a
       response: () =>
         new Response(
           JSON.stringify({
-            jobs: [{ id: "wj-us-1", title: "US Job", company: "US Inc", description: "US job", location: "New York", url: "https://en-us.whatjobs.com/job/1" }],
-            has_more: false,
+            data: [{ title: "US Job", company: "US Inc", snippet: "<p>US job</p>", location: "New York", url: "https://en-us.whatjobs.com/pub_api__cpl__us-1__us-456", job_type: "full-time", age_days: 3 }],
+            total: 1,
+            per_page: 10,
           }),
           { headers: { "content-type": "application/json" } },
         ),
@@ -377,12 +383,13 @@ test("normalizer: preserves source country and publisher ID for cross-country jo
   // Nigerian visitor viewing Canadian job
   const caJob = normalizeWhatJobsJob(
     {
-      id: "wj-123",
       title: "Software Engineer",
       company: "CA Corp",
-      description: "Build great things",
+      snippet: "<p>Build great things</p>",
       location: "Toronto, ON",
-      url: "https://en-ca.whatjobs.com/job/123",
+      url: "https://en-ca.whatjobs.com/pub_api__cpl__123__8133",
+      job_type: "full-time",
+      age_days: 1,
     },
     "CA",
     "8133",
@@ -390,7 +397,7 @@ test("normalizer: preserves source country and publisher ID for cross-country jo
 
   assert.equal(caJob.sourceCountry, "CA");
   assert.equal(caJob.sourcePublisherId, "8133");
-  assert.equal(caJob.externalId, "wj-123");
+  assert.equal(caJob.externalId, "123");
   assert.equal(caJob.rawData.sourceCountry, "CA");
   assert.equal(caJob.rawData.sourcePublisherId, "8133");
   assert.equal(caJob.rawData.sourceProvider, "whatjobs");
@@ -398,12 +405,13 @@ test("normalizer: preserves source country and publisher ID for cross-country jo
   // Canadian viewer viewing Nigerian job - source country preserved as NG
   const ngJob = normalizeWhatJobsJob(
     {
-      id: "wj-456",
       title: "Developer",
       company: "NG Corp",
-      description: "NG job",
+      snippet: "<p>NG job</p>",
       location: "Lagos",
-      url: "https://en-ng.whatjobs.com/job/456",
+      url: "https://en-ng.whatjobs.com/pub_api__cpl__456__ng-789",
+      job_type: "full-time",
+      age_days: 1,
     },
     "NG",
     "ng-789",
@@ -411,18 +419,19 @@ test("normalizer: preserves source country and publisher ID for cross-country jo
 
   assert.equal(ngJob.sourceCountry, "NG");
   assert.equal(ngJob.sourcePublisherId, "ng-789");
-  assert.equal(ngJob.externalId, "wj-456");
+  assert.equal(ngJob.externalId, "456");
   assert.equal(ngJob.country, "NG");
 
   // UK job
   const gbJob = normalizeWhatJobsJob(
     {
-      id: "wj-789",
       title: "Engineer",
       company: "UK Ltd",
-      description: "UK job",
+      snippet: "<p>UK job</p>",
       location: "London",
-      url: "https://en-gb.whatjobs.com/job/789",
+      url: "https://en-gb.whatjobs.com/pub_api__cpl__789__gb-123",
+      job_type: "full-time",
+      age_days: 1,
     },
     "GB",
     "gb-123",
