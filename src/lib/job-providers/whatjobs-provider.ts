@@ -10,6 +10,7 @@ import type { WhatJobsJob } from "@/src/lib/integrations/whatjobs/types";
 
 const ALL_COUNTRIES = "all";
 const SYNC_COUNTRY_BUDGET_MS = 5 * 60 * 1000;
+const MAX_SYNC_PAGES = 100;
 
 export class WhatJobsProvider extends BaseJobProvider {
   id = "whatjobs";
@@ -40,7 +41,7 @@ export class WhatJobsProvider extends BaseJobProvider {
     const startedAt = Date.now();
     let lastPage = page;
 
-    while (page <= lastPage) {
+    while (page <= lastPage && page <= MAX_SYNC_PAGES) {
       if (Date.now() - startedAt > SYNC_COUNTRY_BUDGET_MS) {
         console.warn(`WhatJobs sync budget exceeded for ${countryCode} at page ${page}; stopping (resumes next sync)`);
         break;
