@@ -38,7 +38,7 @@ export interface WhatJobsClientOptions {
 
 export interface WhatJobsCountryResult {
   countryCode: string;
-  publisherId: string;
+  publisherId: string | null;
   success: boolean;
   jobs: WhatJobsJob[];
   error?: string;

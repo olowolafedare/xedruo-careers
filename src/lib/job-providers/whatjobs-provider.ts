@@ -1,6 +1,7 @@
 import { BaseJobProvider } from "@/src/lib/job-providers/base-provider";
 import type { MappedJobData, ProviderFetchParams, ProviderJob } from "@/src/lib/job-providers/types";
 import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
+import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
 import { normalizeWhatJobsJob } from "@/src/lib/integrations/whatjobs/normalizer";
 import type { WhatJobsJob } from "@/src/lib/integrations/whatjobs/types";
 
