@@ -87,6 +87,8 @@ export default async function JobDetailPage({
   const canUseCandidateActions = !internal || candidateProfile?.onboardingCompleted;
 
 
+  const countryCode = job.country_code || "NG";
+
   const isHireuoOwned = !job.provider_id;
   const jobPostingSchema = isHireuoOwned ? generateJobPostingSchema({
     title: job.title,
