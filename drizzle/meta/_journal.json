@@ -92,6 +92,13 @@
       "when": 1797164805566,
       "tag": "0012_candidate_cv_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797862549444,
+      "tag": "0013_add-company-name-to-jobs",
+      "breakpoints": true
     }
   ]
 }
