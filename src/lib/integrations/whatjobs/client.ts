@@ -1,4 +1,4 @@
-import { whatjobsConfig } from "./config";
+import { getWhatJobsConfig } from "./config";
 import type { WhatJobsApiResponse, WhatJobsJob, WhatJobsSearchParams, WhatJobsTrackingInfo } from "./types";
 
 function extractVisitorIp(headers: Headers): string {
@@ -37,30 +37,27 @@ export interface WhatJobsClientOptions {
 }
 
 export class WhatJobsClient {
-  private readonly baseUrl: string;
-  private readonly endpoint: string;
-  private readonly publisherId: string;
-  private readonly defaultLimit: number;
-  private readonly defaultRadius: number;
-
-  constructor() {
-    this.baseUrl = whatjobsConfig.baseUrl;
-    this.endpoint = whatjobsConfig.endpoint;
-    this.publisherId = whatjobsConfig.publisherId;
-    this.defaultLimit = whatjobsConfig.defaultLimit;
-    this.defaultRadius = whatjobsConfig.defaultRadius;
+  private getConfig() {
+    const config = getWhatJobsConfig();
+    if (!config) {
+      throw new Error(
+        "WhatJobs is not configured. Set WHATJOBS_PUBLISHER_ID in environment variables.",
+      );
+    }
+    return config;
   }
 
   async searchJobs(
     params: Partial<WhatJobsSearchParams> & { headers?: Headers },
   ): Promise<WhatJobsApiResponse> {
+    const config = this.getConfig();
     const requestHeaders = params.headers ?? new Headers();
 
     const userIp = extractVisitorIp(requestHeaders);
     const userAgent = extractUserAgent(requestHeaders);
 
     const queryParams = new URLSearchParams();
-    queryParams.set("publisher", this.publisherId);
+    queryParams.set("publisher", config.publisherId);
     queryParams.set("user_ip", userIp);
 
     if (userAgent) {
@@ -78,25 +75,25 @@ export class WhatJobsClient {
     if (params.radius !== undefined) {
       queryParams.set("radius", String(params.radius));
     } else {
-      queryParams.set("radius", String(this.defaultRadius));
+      queryParams.set("radius", String(config.defaultRadius));
     }
 
     if (params.limit !== undefined) {
       queryParams.set("limit", String(params.limit));
     } else {
-      queryParams.set("limit", String(this.defaultLimit));
+      queryParams.set("limit", String(config.defaultLimit));
     }
 
     if (params.page !== undefined) {
       queryParams.set("page", String(params.page));
     }
 
-    const url = `${this.baseUrl}${this.endpoint}?${queryParams.toString()}`;
+    const url = `${config.baseUrl}${config.endpoint}?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
         "Accept": "application/json",
-        ...(whatjobsConfig.apiKey ? { "Authorization": `Bearer ${whatjobsConfig.apiKey}` } : {}),
+        ...(config.apiKey ? { "Authorization": `Bearer ${config.apiKey}` } : {}),
       },
       cache: "no-store",
     });
