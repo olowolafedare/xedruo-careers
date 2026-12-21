@@ -250,7 +250,7 @@ export async function GET(request: NextRequest) {
       db
         .select({ total: count() })
         .from(jobs)
-        .innerJoin(companies, eq(jobs.companyId, companies.id))
+        .leftJoin(companies, eq(jobs.companyId, companies.id))
         .where(and(...dbConditions)),
 
       db
@@ -270,12 +270,12 @@ export async function GET(request: NextRequest) {
           application_url: jobs.applicationUrl,
           company: {
             id: companies.id,
-            name: companies.name,
+            name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
             slug: companies.slug,
           },
         })
         .from(jobs)
-        .innerJoin(companies, eq(jobs.companyId, companies.id))
+        .leftJoin(companies, eq(jobs.companyId, companies.id))
         .where(and(...dbConditions))
         .orderBy(desc(jobs.createdAt))
         .limit(pageSize)

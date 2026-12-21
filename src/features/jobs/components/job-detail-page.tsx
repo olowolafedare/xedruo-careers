@@ -64,6 +64,7 @@ export default async function JobDetailPage({
     provider_id: jobs.providerId,
     remoteEligibleCountries: jobs.remoteEligibleCountries,
     company_name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
+    company_logo: jobs.logoUrl,
     country_code: countries.code,
     country_name: countries.name,
     source_country: sql<string>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
