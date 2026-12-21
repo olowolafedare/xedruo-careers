@@ -1,6 +1,7 @@
 import { JobProvider } from "./types";
 import { BaseJobProvider } from "./base-provider";
 import { JobbermanProvider } from "./jobberman-provider";
+import { WhatJobsProvider } from "./whatjobs-provider";
 import { getDb } from "@/src/lib/db";
 import { jobProviders } from "@/src/lib/db/schema";
 import { eq } from "drizzle-orm";
@@ -9,6 +10,7 @@ type ProviderConstructor = new () => BaseJobProvider;
 
 const providerClasses: Map<string, ProviderConstructor> = new Map([
   ["jobberman", JobbermanProvider],
+  ["whatjobs", WhatJobsProvider],
 ]);
 
 const providerInstances: Map<string, BaseJobProvider> = new Map();
@@ -65,3 +67,4 @@ export async function syncAllProviders(params?: Record<string, unknown>): Promis
 export type { JobProvider } from "./types";
 export { BaseJobProvider } from "./base-provider";
 export { JobbermanProvider } from "./jobberman-provider";
+export { WhatJobsProvider } from "./whatjobs-provider";
