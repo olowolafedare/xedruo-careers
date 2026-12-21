@@ -19,6 +19,9 @@
       "invocation_logs": true
     }
   },
+  "triggers": {
+    "crons": ["0 */6 * * *"]
+  },
   "vars": {
     "HIREUO_APP_ORIGIN": "https://hireuo.xedruo.com"
   },
