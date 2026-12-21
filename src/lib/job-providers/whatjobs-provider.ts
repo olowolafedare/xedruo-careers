@@ -1,5 +1,8 @@
 import { BaseJobProvider } from "@/src/lib/job-providers/base-provider";
 import type { MappedJobData, ProviderFetchParams, ProviderJob } from "@/src/lib/job-providers/types";
+import { getDb } from "@/src/lib/db";
+import { jobProviders } from "@/src/lib/db/schema";
+import { eq } from "drizzle-orm";
 import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
 import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
 import { normalizeWhatJobsJob } from "@/src/lib/integrations/whatjobs/normalizer";
@@ -136,6 +139,16 @@ export class WhatJobsProvider extends BaseJobProvider {
 
   async testConnection(countryCode: string = "CA"): Promise<boolean> {
     return whatjobsClient.testConnection(countryCode);
+  }
+
+  protected async getProviderDbId(): Promise<string | null> {
+    const db = getDb();
+    const [row] = await db
+      .select({ id: jobProviders.id })
+      .from(jobProviders)
+      .where(eq(jobProviders.slug, this.slug))
+      .limit(1);
+    return row?.id ?? null;
   }
 
   static fromWhatJobsJob(
