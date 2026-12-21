@@ -1,8 +1,8 @@
 import { BaseJobProvider } from "@/src/lib/job-providers/base-provider";
 import type { MappedJobData, ProviderFetchParams, ProviderJob } from "@/src/lib/job-providers/types";
-import { whatjobsClient } from "./client";
-import { normalizeWhatJobsJob } from "./normalizer";
-import type { WhatJobsJob } from "./types";
+import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
+import { normalizeWhatJobsJob } from "@/src/lib/integrations/whatjobs/normalizer";
+import type { WhatJobsJob } from "@/src/lib/integrations/whatjobs/types";
 
 export class WhatJobsProvider extends BaseJobProvider {
   id = "whatjobs";
@@ -23,16 +23,16 @@ export class WhatJobsProvider extends BaseJobProvider {
       try {
         const response = await whatjobsClient.searchJobs({
           keyword: params?.keyword,
-          location: params?.location ?? params?.country,
+          location: params?.country,
           radius: 50,
           limit,
           page,
         });
 
-        const jobs = (response.jobs ?? []).map(normalizeWhatJobsJob);
-        allJobs.push(...jobs);
+        const providerJobs = (response.jobs ?? []).map(normalizeWhatJobsJob);
+        allJobs.push(...providerJobs);
 
-        if (!response.has_more || jobs.length === 0) break;
+        if (!response.has_more || providerJobs.length === 0) break;
         page++;
       } catch (error) {
         console.error(`WhatJobs fetch error on page ${page}:`, error);
