@@ -12,6 +12,7 @@ import {
   jobCategories,
   jobCategoryAssignments,
   jobs,
+  jobProviderMappings,
   savedJobs,
 } from "@/src/lib/db/schema";
 import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
@@ -99,8 +100,8 @@ export default async function CandidateJobsPage({
   const total = totalRow?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const results = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})` })
-    .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...conditions)).orderBy(orderBy, desc(jobs.createdAt)).limit(PAGE_SIZE).offset((currentPage - 1) * PAGE_SIZE);
+  const results = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, providerId: jobs.providerId })
+    .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).leftJoin(jobProviderMappings, and(eq(jobProviderMappings.providerId, jobs.providerId), eq(jobProviderMappings.externalJobId, jobs.externalJobId))).where(and(...conditions)).orderBy(orderBy, desc(jobs.createdAt)).limit(PAGE_SIZE).offset((currentPage - 1) * PAGE_SIZE);
 
   const resultIds = results.map((job) => job.id);
   let savedJobsForPage: { jobId: string }[] = [];
@@ -198,6 +199,11 @@ export default async function CandidateJobsPage({
                       {job.experienceLevel && <span>{job.experienceLevel} level</span>}
                       <span>{formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency)}</span>
                       <span>Posted {job.createdAt.toLocaleDateString("en", { dateStyle: "medium" })}</span>
+                      {job.sourceCountry && job.providerId && (
+                        <span className="break-words inline-flex items-center gap-1 text-[11px] font-semibold text-[#1746D1] uppercase tracking-wider">
+                          {job.sourceCountry}
+                        </span>
+                      )}
                     </div>
                   </Link>
                   <div className="flex shrink-0 flex-row gap-2 sm:w-40 sm:flex-col">
