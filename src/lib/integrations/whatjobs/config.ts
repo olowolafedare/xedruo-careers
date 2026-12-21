@@ -1,9 +1,7 @@
 import { z } from "zod";
 
 const whatjobsConfigSchema = z.object({
-  publisherId: z
-    .string()
-    .min(1, "WHATJOBS_PUBLISHER_ID is required"),
+  publisherId: z.string().min(1, "WHATJOBS_PUBLISHER_ID is required"),
   apiKey: z.string().optional(),
   baseUrl: z.string().url().default("https://api.whatjobs.com"),
   endpoint: z.string().default("/api/v1/jobs.json"),
@@ -15,7 +13,11 @@ const whatjobsConfigSchema = z.object({
 
 export type WhatJobsConfig = z.infer<typeof whatjobsConfigSchema>;
 
-function loadWhatJobsConfig(): WhatJobsConfig {
+let cachedConfig: WhatJobsConfig | null = null;
+
+export function loadWhatJobsConfig(): WhatJobsConfig {
+  if (cachedConfig) return cachedConfig;
+
   const raw = {
     publisherId: process.env.WHATJOBS_PUBLISHER_ID,
     apiKey: process.env.WHATJOBS_API_KEY,
@@ -27,10 +29,17 @@ function loadWhatJobsConfig(): WhatJobsConfig {
     defaultLimit: process.env.WHATJOBS_DEFAULT_LIMIT ?? undefined,
   };
 
-  return whatjobsConfigSchema.parse(raw);
+  cachedConfig = whatjobsConfigSchema.parse(raw);
+  return cachedConfig;
 }
 
-export const whatjobsConfig = loadWhatJobsConfig();
+export function getWhatJobsConfig(): WhatJobsConfig | null {
+  try {
+    return loadWhatJobsConfig();
+  } catch {
+    return null;
+  }
+}
 
 export const WHATJOBS_TRACKING_PARAMS = {
   utm_source: "hireuo",
