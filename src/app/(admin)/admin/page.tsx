@@ -257,7 +257,7 @@ export default async function AdminPage() {
           {countryConfigs.some(c => !c.isConfigured) && (
             <p className="mt-3 text-xs text-[#B45309]">
               Some countries do not have a WhatJobs publisher ID configured.
-              Set the corresponding WHATJOBS_PUBLISHER_ID_<CODE> environment
+              Set the corresponding WHATJOBS_PUBLISHER_ID_<country-code> environment
               variable for each country you want to support.
             </p>
           )}
