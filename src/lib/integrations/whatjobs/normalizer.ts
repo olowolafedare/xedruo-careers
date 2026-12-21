@@ -15,6 +15,7 @@ export function normalizeWhatJobsJob(
   const description = stripHtml(job.snippet || "");
   const salaryInfo = parseSalary(job.salary);
   const publishedAt = computePublishedAt(job.age_days);
+  const salary = sanitizeSalary(salaryInfo);
 
   return {
     externalId,
@@ -27,9 +28,9 @@ export function normalizeWhatJobsJob(
     country: countryCode.toUpperCase(),
     employmentType: mapEmploymentType(job.job_type),
     workplaceType: mapWorkplaceType(job.location),
-    salaryMin: salaryInfo.min,
-    salaryMax: salaryInfo.max,
-    salaryCurrency: salaryInfo.currency,
+    salaryMin: salary.min,
+    salaryMax: salary.max,
+    salaryCurrency: salary.currency,
     experienceLevel: undefined,
     externalUrl: job.url,
     applicationUrl: job.url,
@@ -46,6 +47,23 @@ export function normalizeWhatJobsJob(
     sourceCountry: countryCode.toUpperCase(),
     sourcePublisherId: publisherId,
   };
+}
+
+function sanitizeSalary(info: SalaryInfo): SalaryInfo {
+  let { min, max, currency } = info;
+  if (min !== undefined && min < 0) min = undefined;
+  if (max !== undefined && max < 0) max = undefined;
+  if (min !== undefined && max !== undefined && min > max) {
+    const swap = min;
+    min = max;
+    max = swap;
+  }
+  if (min === 0) min = undefined;
+  if (max === 0) max = undefined;
+  if (min !== undefined && max !== undefined && min > max) {
+    max = min;
+  }
+  return { min, max, currency };
 }
 
 function extractJobId(url: string): string | null {
@@ -88,14 +106,20 @@ function parseSalary(salary?: string): SalaryInfo {
   const numberMatches = text.match(/\d[\d,]*/g);
   if (!numberMatches || numberMatches.length === 0) return { currency };
 
-  const numbers = numberMatches.map((n) => Number(n.replace(/,/g, ""))).filter((n) => !isNaN(n));
-  if (numbers.length === 0) return { currency };
+  const numbers = numberMatches
+    .map((n) => Number(n.replace(/,/g, "")))
+    .filter((n) => !isNaN(n));
 
-  if (numbers.length === 1) {
-    return { min: numbers[0], max: numbers[0], currency };
-  }
+  // Treat 0 as "unknown" and drop it so we never produce a max below min or a zero bound
+  const positives = numbers.filter((n) => n > 0);
+  if (positives.length === 0) return { currency };
 
-  return { min: numbers[0], max: numbers[numbers.length - 1], currency };
+  const min = Math.round(Math.min(...positives));
+  const max = Math.round(Math.max(...positives));
+
+  if (min === 0 && max === 0) return { currency };
+
+  return { min, max, currency };
 }
 
 function computePublishedAt(ageDays?: number): Date {
