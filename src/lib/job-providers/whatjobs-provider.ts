@@ -9,6 +9,7 @@ import { normalizeWhatJobsJob } from "@/src/lib/integrations/whatjobs/normalizer
 import type { WhatJobsJob } from "@/src/lib/integrations/whatjobs/types";
 
 const ALL_COUNTRIES = "all";
+const SYNC_COUNTRY_BUDGET_MS = 5 * 60 * 1000;
 
 export class WhatJobsProvider extends BaseJobProvider {
   id = "whatjobs";
@@ -36,10 +37,14 @@ export class WhatJobsProvider extends BaseJobProvider {
     const allJobs: ProviderJob[] = [];
     let page = params?.page ?? 1;
     const limit = params?.limit ?? 50;
-    const maxPages = 10;
+    const startedAt = Date.now();
     let lastPage = page;
 
-    while (page <= maxPages && page <= lastPage) {
+    while (page <= lastPage) {
+      if (Date.now() - startedAt > SYNC_COUNTRY_BUDGET_MS) {
+        console.warn(`WhatJobs sync budget exceeded for ${countryCode} at page ${page}; stopping (resumes next sync)`);
+        break;
+      }
       try {
         const { response, publisherId } = await whatjobsClient.searchJobs(countryCode, {
           keyword: params?.keyword,
