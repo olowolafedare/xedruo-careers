@@ -146,7 +146,7 @@ export default async function JobsPage({
     workplace_type: string;
     created_at: Date;
     company_name: string;
-    source_country: string | null;
+    source_country?: string | null;
   }[] = [];
 
   let error = false;

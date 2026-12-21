@@ -17,7 +17,6 @@ import {
   parsePageSize,
 } from "@/src/lib/pagination";
 import {
-  createJobSlug,
   parseJobInput,
 } from "@/src/features/jobs/schemas/job-schema";
 import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
