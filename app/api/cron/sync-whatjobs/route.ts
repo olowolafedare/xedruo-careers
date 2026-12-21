@@ -5,8 +5,13 @@ import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET?.trim();
   const authorization = request.headers.get("authorization");
+  const isCronTrigger = (request as unknown as { cron?: boolean }).cron === true;
 
-  if (!cronSecret || authorization !== `Bearer ${cronSecret}`) {
+  const authorized =
+    (cronSecret && authorization === `Bearer ${cronSecret}`) ||
+    isCronTrigger;
+
+  if (!authorized) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
