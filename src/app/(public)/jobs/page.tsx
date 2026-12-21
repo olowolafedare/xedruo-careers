@@ -4,7 +4,8 @@ import { AlertTriangle, ArrowRight, BriefcaseBusiness, MapPin, Search } from "lu
 
 import BrandLogo from "@/src/components/shared/brand-logo";
 import { getDb } from "@/src/lib/db";
-import { companies, jobs } from "@/src/lib/db/schema";
+import { companies, countries, jobs } from "@/src/lib/db/schema";
+import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
 
 import {
   formatEmploymentType,
@@ -45,6 +46,7 @@ export default async function JobsPage({
     experience?: string;
     salaryMin?: string;
     salaryMax?: string;
+    country?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -56,15 +58,30 @@ export default async function JobsPage({
   const experience = params.experience ?? "";
   const salaryMin = Number(params.salaryMin);
   const salaryMax = Number(params.salaryMax);
+  const country = params.country ?? "";
   const hasFilters = Boolean(
     query ||
       location ||
       industry ||
       type ||
       experience ||
+      country ||
       (Number.isFinite(salaryMin) && salaryMin > 0) ||
       (Number.isFinite(salaryMax) && salaryMax > 0),
   );
+
+  // Fetch active countries for the country selector dropdown
+  const db = getDb();
+  const allCountries = await db
+    .select({
+      code: countries.code,
+      name: countries.name,
+    })
+    .from(countries)
+    .where(eq(countries.isActive, true))
+    .orderBy(countries.name);
+
+  const configuredCountryCodes = whatjobsConfig.getConfiguredCountries();
 
   const conditions = [eq(jobs.status, "published")];
 
@@ -129,13 +146,12 @@ export default async function JobsPage({
     workplace_type: string;
     created_at: Date;
     company_name: string;
+    source_country: string | null;
   }[] = [];
 
   let error = false;
 
   try {
-    const db = getDb();
-
     results = await db
       .select({
         id: jobs.id,
@@ -157,6 +173,13 @@ export default async function JobsPage({
     console.error("Public jobs query failed:", err);
     error = true;
   }
+
+  // Build country options for the selector
+  const countryOptions = allCountries.map((c) => ({
+    code: c.code,
+    name: c.name,
+    isConfigured: configuredCountryCodes.includes(c.code),
+  }));
 
   return (
     <main className="min-h-screen bg-[#F8FAFF] text-[#0B1B3D]">
@@ -226,6 +249,23 @@ export default async function JobsPage({
               placeholder="City or remote"
               className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] py-2.5 pl-10 pr-3.5 text-sm text-[#0B1B3D] outline-none transition placeholder:text-[#94A3B8] focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100"
             />
+          </label>
+
+          <label>
+            <span className="sr-only">Work country</span>
+            <select
+              name="country"
+              defaultValue={country}
+              className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100"
+            >
+              <option value="all">All countries</option>
+              {countryOptions.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name} ({c.code})
+                  {c.isConfigured ? "" : " — not configured"}
+                </option>
+              ))}
+            </select>
           </label>
 
           <label>
@@ -344,6 +384,9 @@ export default async function JobsPage({
                 {query ? (
                   <span className="text-[#94A3B8]"> for “{query}”</span>
                 ) : null}
+                {country ? (
+                  <span className="text-[#94A3B8]"> in {country}</span>
+                ) : null}
               </p>
               {hasFilters ? (
                 <Link
@@ -372,6 +415,11 @@ export default async function JobsPage({
                     </p>
                     <p className="mt-0.5 truncate text-[11px] font-medium text-[#94A3B8]">
                       {formatJobLocation(job)}
+                      {job.source_country ? (
+                        <span className="ml-1 text-[10px] font-semibold text-[#1746D1] uppercase tracking-wider">
+                          {job.source_country}
+                        </span>
+                      ) : null}
                     </p>
                   </div>
 
