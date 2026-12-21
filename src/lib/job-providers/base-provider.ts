@@ -202,7 +202,7 @@ export abstract class BaseJobProvider implements JobProvider {
                 ...jobData,
                 companyId: systemCompanyId,
                 createdBy: systemAccount.id,
-                providerId: this.id,
+                providerId: providerDbId,
                 externalJobId: providerJob.externalId,
                 status: "published",
                 publishedAt: new Date(),
@@ -210,15 +210,15 @@ export abstract class BaseJobProvider implements JobProvider {
               .returning({ id: jobs.id });
 
             await db.insert(jobProviderMappings).values({
-              providerId: this.id,
-              externalJobId: providerJob.externalId,
-              externalJobUrl: providerJob.externalUrl,
-              applicationUrl: providerJob.applicationUrl,
-              hireuoJobId: newJob.id,
-              rawPayload: providerJob.rawData,
-              syncStatus: "synced",
-              lastSyncedAt: new Date(),
-            });
+                providerId: providerDbId,
+                externalJobId: providerJob.externalId,
+                externalJobUrl: providerJob.externalUrl,
+                applicationUrl: providerJob.applicationUrl,
+                hireuoJobId: newJob.id,
+                rawPayload: providerJob.rawData,
+                syncStatus: "synced",
+                lastSyncedAt: new Date(),
+              });
 
             await this.syncJobRelations(newJob.id, industryIds, professionIds, skillIds);
             result.jobsCreated++;
@@ -231,7 +231,7 @@ export abstract class BaseJobProvider implements JobProvider {
       await db
         .update(jobProviders)
         .set({ lastSyncedAt: new Date(), updatedAt: new Date() })
-        .where(eq(jobProviders.id, this.id));
+        .where(eq(jobProviders.id, providerDbId));
 
       result.success = result.errors.length === 0;
     } catch (error) {
