@@ -20,12 +20,27 @@ export default async function AdminPage() {
     [jobCount],
     [applicationCount],
     [candidateCount],
+    [whatjobsProvider],
   ] = await Promise.all([
     db.select({ total: count() }).from(companies),
     db.select({ total: count() }).from(jobs),
     db.select({ total: count() }).from(applications),
     db.select({ total: count() }).from(candidateProfiles),
+    db
+      .select()
+      .from(jobProviders)
+      .where(eq(jobProviders.slug, "whatjobs"))
+      .limit(1),
   ]);
+
+  const whatjobsJobCount = whatjobsProvider.length > 0
+    ? (
+        await db
+          .select({ total: count() })
+          .from(jobs)
+          .where(eq(jobs.providerId, whatjobsProvider[0].id))
+      )[0]?.total ?? 0
+    : 0;
 
   const metrics = [
     {
@@ -47,6 +62,11 @@ export default async function AdminPage() {
       label: "Candidate profiles",
       value: candidateCount.total,
       detail: "Profiles created by candidates",
+    },
+    {
+      label: "WhatJobs jobs",
+      value: whatjobsJobCount,
+      detail: whatjobsProvider.length > 0 ? "Synced from WhatJobs FeedAPI" : "Not configured",
     },
   ];
 
