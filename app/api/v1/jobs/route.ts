@@ -140,7 +140,7 @@ async function fetchWhatJobsLive(
         page,
       });
 
-      const providerJobs = (response.jobs ?? []).map(job => {
+      const providerJobs = (response.data ?? []).map(job => {
         const normalized = normalizeWhatJobsJob(job, cc, publisherId);
         return {
           id: `wj-${normalized.sourceCountry}-${normalized.externalId}`,
