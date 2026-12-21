@@ -1,4 +1,4 @@
-import { getWhatJobsConfig } from "./config";
+import { whatjobsConfig } from "./config";
 import type { WhatJobsApiResponse, WhatJobsJob, WhatJobsSearchParams, WhatJobsTrackingInfo } from "./types";
 
 function extractVisitorIp(headers: Headers): string {
@@ -37,27 +37,25 @@ export interface WhatJobsClientOptions {
 }
 
 export class WhatJobsClient {
-  private getConfig() {
-    const config = getWhatJobsConfig();
-    if (!config) {
+  async searchJobs(
+    countryCode: string,
+    params: Partial<WhatJobsSearchParams> & { headers?: Headers },
+  ): Promise<{ response: WhatJobsApiResponse; publisherId: string }> {
+    const publisherId = whatjobsConfig.getPublisherId(countryCode);
+
+    if (!publisherId) {
       throw new Error(
-        "WhatJobs is not configured. Set WHATJOBS_PUBLISHER_ID in environment variables.",
+        `WhatJobs is not configured for country "${countryCode}". No publisher ID is set for this country.`,
       );
     }
-    return config;
-  }
 
-  async searchJobs(
-    params: Partial<WhatJobsSearchParams> & { headers?: Headers },
-  ): Promise<WhatJobsApiResponse> {
-    const config = this.getConfig();
     const requestHeaders = params.headers ?? new Headers();
 
     const userIp = extractVisitorIp(requestHeaders);
     const userAgent = extractUserAgent(requestHeaders);
 
     const queryParams = new URLSearchParams();
-    queryParams.set("publisher", config.publisherId);
+    queryParams.set("publisher", publisherId);
     queryParams.set("user_ip", userIp);
 
     if (userAgent) {
@@ -75,25 +73,25 @@ export class WhatJobsClient {
     if (params.radius !== undefined) {
       queryParams.set("radius", String(params.radius));
     } else {
-      queryParams.set("radius", String(config.defaultRadius));
+      queryParams.set("radius", String(whatjobsConfig.getDefaultRadius()));
     }
 
     if (params.limit !== undefined) {
       queryParams.set("limit", String(params.limit));
     } else {
-      queryParams.set("limit", String(config.defaultLimit));
+      queryParams.set("limit", String(whatjobsConfig.getDefaultLimit()));
     }
 
     if (params.page !== undefined) {
       queryParams.set("page", String(params.page));
     }
 
-    const url = `${config.baseUrl}${config.endpoint}?${queryParams.toString()}`;
+    const url = `${whatjobsConfig.getBaseUrl()}${whatjobsConfig.getEndpoint()}?${queryParams.toString()}`;
 
     const response = await fetch(url, {
       headers: {
         "Accept": "application/json",
-        ...(config.apiKey ? { "Authorization": `Bearer ${config.apiKey}` } : {}),
+        ...(whatjobsConfig.getApiKey() ? { "Authorization": `Bearer ${whatjobsConfig.getApiKey()}` } : {}),
       },
       cache: "no-store",
     });
@@ -105,7 +103,7 @@ export class WhatJobsClient {
     }
 
     const data = (await response.json()) as WhatJobsApiResponse;
-    return data;
+    return { response: data, publisherId };
   }
 
   buildApplyUrl(externalUrl: string): string {
@@ -116,8 +114,8 @@ export class WhatJobsClient {
     });
   }
 
-  testConnection(): Promise<boolean> {
-    return this.searchJobs({
+  testConnection(countryCode: string): Promise<boolean> {
+    return this.searchJobs(countryCode, {
       limit: 1,
       headers: new Headers({ "User-Agent": "hireuo-connection-test" }),
     })
