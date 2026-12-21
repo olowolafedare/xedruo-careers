@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq, gt } from "drizzle-orm";
-import { ArrowLeft, BriefcaseBusiness, ExternalLink, MapPin, Share2 } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, ExternalLink, MapPin } from "lucide-react";
 
 import { getDb } from "@/src/lib/db";
 import { candidateProfiles, companies, jobs, applications, savedJobs, countries } from "@/src/lib/db/schema";
@@ -87,8 +87,8 @@ export default async function JobDetailPage({
   const canUseCandidateActions = !internal || candidateProfile?.onboardingCompleted;
 
 
-  const countryCode = job.country_code || "NG";
-  const jobPostingSchema = generateJobPostingSchema({
+  const isHireuoOwned = !job.provider_id;
+  const jobPostingSchema = isHireuoOwned ? generateJobPostingSchema({
     title: job.title,
     description: job.description,
     companyName: job.company_name,
@@ -123,13 +123,15 @@ export default async function JobDetailPage({
     jobId: job.id,
     originalUrl: job.originalJobUrl ?? undefined,
     applicationUrl: job.applicationUrl ?? undefined,
-  });
+  }) : null;
 
   return <>
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jobPostingSchema) }}
-    />
+    {isHireuoOwned && jobPostingSchema && (
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jobPostingSchema) }}
+      />
+    )}
     {!internal && (
       <header className="border-b border-[#E2E8F0] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
