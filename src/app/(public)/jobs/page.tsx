@@ -162,10 +162,11 @@ export default async function JobsPage({
         employment_type: jobs.employmentType,
         workplace_type: jobs.workplaceType,
         created_at: jobs.createdAt,
-        company_name: companies.name,
+        company_name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
+        source_country?: string | null,
       })
       .from(jobs)
-      .innerJoin(companies, eq(jobs.companyId, companies.id))
+      .leftJoin(companies, eq(jobs.companyId, companies.id))
       .where(and(...conditions))
       .orderBy(desc(jobs.createdAt))
       .limit(100);

@@ -29,7 +29,7 @@ export default async function CandidateDashboardPage() {
   ]);
   const profile = profileRows[0];
     const locationConditions = [profile?.state, profile?.country].filter((value): value is string => Boolean(value?.trim())).map((value) => ilike(jobs.location, `%${value.replace(/[\\%_]/g, "\\$&")}%`));
-    const recommendationConditions = [eq(jobs.status, "published"), gt(jobs.expiresAt, now)];
+    const recommendationConditions = [eq(jobs.status, "published"), jobs.expiresAt ? gt(jobs.expiresAt, now) : sql`true`];
     if (locationConditions.length) recommendationConditions.push(or(...locationConditions)!);
     if (["remote", "hybrid", "onsite"].includes(profile?.workplacePreference ?? "")) recommendationConditions.push(eq(jobs.workplaceType, profile!.workplacePreference as "remote" | "hybrid" | "onsite"));
     let jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: companies.name, createdAt: jobs.createdAt }).from(jobs).innerJoin(companies, eq(jobs.companyId, companies.id)).where(and(...recommendationConditions)).orderBy(desc(jobs.createdAt)).limit(8);

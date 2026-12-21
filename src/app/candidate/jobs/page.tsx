@@ -72,7 +72,7 @@ export default async function CandidateJobsPage({
     redirect("/recruiter/dashboard");
   }
 
-  const conditions = [eq(jobs.status, "published"), gt(jobs.expiresAt, new Date())];
+  const conditions = [eq(jobs.status, "published"), jobs.expiresAt ? gt(jobs.expiresAt, new Date()) : sql`true`];
   if (query) {
     conditions.push(or(
       ilike(jobs.title, `%${escapeLike(query)}%`),
@@ -95,12 +95,12 @@ export default async function CandidateJobsPage({
     : sort === "salary_high" ? desc(jobs.salaryMax)
       : sort === "salary_low" ? asc(jobs.salaryMin)
         : desc(jobs.createdAt);
-  const [totalRow] = await db.select({ total: count() }).from(jobs).innerJoin(companies, eq(jobs.companyId, companies.id)).where(and(...conditions));
+  const [totalRow] = await db.select({ total: count() }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...conditions));
   const total = totalRow?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const results = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: companies.name })
-    .from(jobs).innerJoin(companies, eq(jobs.companyId, companies.id)).where(and(...conditions)).orderBy(orderBy, desc(jobs.createdAt)).limit(PAGE_SIZE).offset((currentPage - 1) * PAGE_SIZE);
+  const results = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})` })
+    .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...conditions)).orderBy(orderBy, desc(jobs.createdAt)).limit(PAGE_SIZE).offset((currentPage - 1) * PAGE_SIZE);
 
   const resultIds = results.map((job) => job.id);
   let savedJobsForPage: { jobId: string }[] = [];
