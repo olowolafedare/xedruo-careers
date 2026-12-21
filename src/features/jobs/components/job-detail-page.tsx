@@ -1,10 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { ArrowLeft, BriefcaseBusiness, ExternalLink, MapPin } from "lucide-react";
 
 import { getDb } from "@/src/lib/db";
-import { candidateProfiles, companies, jobs, applications, savedJobs, countries } from "@/src/lib/db/schema";
+import {
+  candidateProfiles,
+  companies,
+  jobs,
+  jobProviderMappings,
+  applications,
+  savedJobs,
+  countries,
+} from "@/src/lib/db/schema";
 import { getCurrentSession } from "@/src/lib/auth/session-store";
 import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
@@ -58,9 +66,14 @@ export default async function JobDetailPage({
     company_name: companies.name,
     country_code: countries.code,
     country_name: countries.name,
+    source_country: sql<string>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
   }).from(jobs)
     .innerJoin(companies, eq(jobs.companyId, companies.id))
     .leftJoin(countries, eq(jobs.countryId, countries.id))
+    .leftJoin(jobProviderMappings, and(
+      eq(jobProviderMappings.providerId, jobs.providerId),
+      eq(jobProviderMappings.externalJobId, jobs.externalJobId),
+    ))
     .where(and(
     isId ? eq(jobs.id, slug) : eq(jobs.slug, slug),
     eq(jobs.status, "published"),
@@ -170,6 +183,11 @@ export default async function JobDetailPage({
                       <span className="break-words">{formatJobLocation({ location: job.location, workplace_type: job.workplace_type })}</span>
                     </span>
                     <span className="break-words">{formatEmploymentType(job.employment_type)}{job.workplace_type ? ` · ${formatWorkplaceType(job.workplace_type)}` : ""}</span>
+                    {job.source_country && job.provider_id ? (
+                      <span className="break-words inline-flex items-center gap-1 text-[11px] font-semibold text-[#1746D1] uppercase tracking-wider">
+                        {job.source_country}
+                      </span>
+                    ) : null}
                     <span className="break-words">Posted {new Date(job.created_at).toLocaleDateString("en", { dateStyle: "medium" })}</span>
                   </p>
                 </div>
