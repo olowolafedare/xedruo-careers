@@ -130,21 +130,21 @@ export default async function AdminPage() {
           listings. Applications redirect to WhatJobs with tracking parameters.
         </p>
         <div className="flex gap-3">
-          {whatjobsProvider.length > 0 ? (
+          {whatjobsProviderRow ? (
             <>
               <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
                 Last synced
               </p>
               <p className="text-sm text-[#0B1B3D]">
-                {whatjobsProvider[0].lastSyncedAt
-                  ? new Date(whatjobsProvider[0].lastSyncedAt).toLocaleDateString()
+                {whatjobsProviderRow.lastSyncedAt
+                  ? new Date(whatjobsProviderRow.lastSyncedAt).toLocaleDateString()
                   : "Never"}
               </p>
               <p className="text-xs font-bold uppercase tracking-wider text-[#64748B] ml-4">
                 Sync frequency
               </p>
               <p className="text-sm text-[#0B1B3D]">
-                Every {whatjobsProvider[0].syncFrequencyHours} hours
+                Every {whatjobsProviderRow.syncFrequencyHours} hours
               </p>
             </>
           ) : (
