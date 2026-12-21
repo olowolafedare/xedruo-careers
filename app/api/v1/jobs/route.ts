@@ -56,6 +56,7 @@ export async function GET(request: NextRequest) {
     request.nextUrl.searchParams.get("page") ?? undefined;
   const requestedPageSize =
     request.nextUrl.searchParams.get("pageSize") ?? undefined;
+  const providerFilter = request.nextUrl.searchParams.get("provider") ?? undefined;
 
   if (
     (requestedPage !== undefined &&
@@ -89,11 +90,17 @@ export async function GET(request: NextRequest) {
       .set({ status: "closed", updatedAt: now })
       .where(and(eq(jobs.status, "published"), lte(jobs.expiresAt, now)));
 
+    const jobConditions = [eq(jobs.status, "published")];
+
+    if (providerFilter) {
+      jobConditions.push(eq(jobs.providerId, providerFilter));
+    }
+
     const [totalResult, jobRows] = await Promise.all([
       db
         .select({ total: count() })
         .from(jobs)
-        .where(eq(jobs.status, "published")),
+        .where(and(...jobConditions)),
 
       db
         .select({
@@ -107,6 +114,9 @@ export async function GET(request: NextRequest) {
           employment_type: jobs.employmentType,
           workplace_type: jobs.workplaceType,
           created_at: jobs.createdAt,
+          provider_id: jobs.providerId,
+          external_job_url: jobs.originalJobUrl,
+          application_url: jobs.applicationUrl,
           company: {
             id: companies.id,
             name: companies.name,
@@ -115,7 +125,7 @@ export async function GET(request: NextRequest) {
         })
         .from(jobs)
         .innerJoin(companies, eq(jobs.companyId, companies.id))
-        .where(eq(jobs.status, "published"))
+        .where(and(...jobConditions))
         .orderBy(desc(jobs.createdAt))
         .limit(pageSize)
         .offset(from),
