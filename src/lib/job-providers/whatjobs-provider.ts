@@ -14,6 +14,7 @@ export class WhatJobsProvider extends BaseJobProvider {
   syncFrequencyHours = 24;
 
   async fetchJobs(params?: ProviderFetchParams): Promise<ProviderJob[]> {
+    const countryCode = params?.country ?? "CA";
     const allJobs: ProviderJob[] = [];
     let page = params?.page ?? 1;
     const limit = params?.limit ?? 50;
@@ -21,21 +22,23 @@ export class WhatJobsProvider extends BaseJobProvider {
 
     while (page <= maxPages) {
       try {
-        const response = await whatjobsClient.searchJobs({
+        const { response, publisherId } = await whatjobsClient.searchJobs(countryCode, {
           keyword: params?.keyword,
-          location: params?.country,
+          location: params?.location ?? params?.country,
           radius: 50,
           limit,
           page,
         });
 
-        const providerJobs = (response.jobs ?? []).map(normalizeWhatJobsJob);
+        const providerJobs = (response.jobs ?? []).map(job =>
+          normalizeWhatJobsJob(job, countryCode, publisherId),
+        );
         allJobs.push(...providerJobs);
 
         if (!response.has_more || providerJobs.length === 0) break;
         page++;
       } catch (error) {
-        console.error(`WhatJobs fetch error on page ${page}:`, error);
+        console.error(`WhatJobs fetch error on page ${page} for country ${countryCode}:`, error);
         break;
       }
     }
@@ -74,11 +77,15 @@ export class WhatJobsProvider extends BaseJobProvider {
     };
   }
 
-  async testConnection(): Promise<boolean> {
-    return whatjobsClient.testConnection();
+  async testConnection(countryCode: string = "CA"): Promise<boolean> {
+    return whatjobsClient.testConnection(countryCode);
   }
 
-  static fromWhatJobsJob(job: WhatJobsJob): ProviderJob {
-    return normalizeWhatJobsJob(job);
+  static fromWhatJobsJob(
+    job: WhatJobsJob,
+    countryCode: string,
+    publisherId: string,
+  ): ProviderJob {
+    return normalizeWhatJobsJob(job, countryCode, publisherId);
   }
 }
