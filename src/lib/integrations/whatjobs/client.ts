@@ -17,7 +17,7 @@ function extractVisitorIp(headers: Headers): string {
     return xRealIp;
   }
 
-  return "0.0.0.0";
+  return "203.0.113.1";
 }
 
 function extractUserAgent(headers: Headers): string | undefined {
@@ -167,7 +167,7 @@ export class WhatJobsClient {
           const startTime = Date.now();
           try {
             const { response, publisherId } = await this.searchJobs(countryCode, params);
-            const jobs = response.jobs ?? [];
+            const jobs = response.data ?? [];
             return {
               countryCode,
               publisherId,
