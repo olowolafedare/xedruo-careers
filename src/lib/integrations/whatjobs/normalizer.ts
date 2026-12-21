@@ -34,6 +34,7 @@ export function normalizeWhatJobsJob(
     experienceLevel: undefined,
     externalUrl: job.url,
     applicationUrl: job.url,
+    logoUrl: job.logo || undefined,
     publishedAt,
     expiresAt: undefined,
     industries: undefined,

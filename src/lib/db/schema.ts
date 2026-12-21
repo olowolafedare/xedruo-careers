@@ -227,6 +227,7 @@ export const jobs = pgTable(
     providerId: uuid("provider_id").references(() => jobProviders.id, { onDelete: "set null" }),
     externalJobId: text("external_job_id"),
     companyName: text("company_name"),
+    logoUrl: text("logo_url"),
     originalJobUrl: text("original_job_url"),
     applicationUrl: text("application_url"),
     originalPublishedAt: timestamp("original_published_at", { withTimezone: true }),

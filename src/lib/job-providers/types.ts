@@ -17,6 +17,7 @@ export interface ProviderJob {
   experienceLevel?: "entry" | "junior" | "mid" | "senior" | "lead" | "executive";
   externalUrl: string;
   applicationUrl?: string;
+  logoUrl?: string;
   publishedAt: Date;
   expiresAt?: Date;
   industries?: string[];
@@ -66,6 +67,7 @@ export interface MappedJobData {
   slug: string;
   description: string;
   companyName?: string;
+  logoUrl?: string;
   responsibilities?: string;
   requirements?: string;
   employmentType: "full_time" | "part_time" | "contract" | "temporary" | "internship" | "freelance";
