@@ -65,6 +65,7 @@ export default async function JobDetailPage({
     remoteEligibleCountries: jobs.remoteEligibleCountries,
     company_name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
     company_logo: jobs.logoUrl,
+    logo_url: jobs.logoUrl,
     country_code: countries.code,
     country_name: countries.name,
     source_country: sql<string>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
@@ -172,12 +173,17 @@ export default async function JobDetailPage({
 <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
             <article className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-9 overflow-x-hidden">
               <div className="flex items-start gap-4 min-w-0">
-                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
-                  <BriefcaseBusiness size={22} />
-                </span>
+                {job.company_logo && (
+                  <img src={job.company_logo} alt={`${job.company_name || "Employer"} logo`} className="size-12 shrink-0 rounded-full object-cover border border-[#E2E8F0]" />
+                )}
+                {!job.company_logo && (
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
+                    <BriefcaseBusiness size={22} />
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <h1 className="text-2xl font-bold tracking-tight text-[#0B1B3D] sm:text-3xl break-words">{job.title}</h1>
-                  <p className="mt-1.5 font-medium text-[#64748B] break-words">{job.company_name}</p>
+                  <p className="mt-1.5 font-medium text-[#64748B] break-words">{job.company_name || "Company not disclosed"}</p>
                   <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#64748B]">
                     <span className="inline-flex items-center gap-1.5 break-words">
                       <MapPin size={15} className="shrink-0" />

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BriefcaseBusiness, Bookmark, CalendarDays, ClipboardCheck, MapPin, UserRound, FileText } from "lucide-react";
-import { and, count, desc, eq, gt, ilike, or } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
 import { applications, candidateDocuments, candidateProfiles, companies, interviews, jobs, savedJobs } from "@/src/lib/db/schema";

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { and, desc, eq, gte, ilike, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
 import { AlertTriangle, ArrowRight, BriefcaseBusiness, MapPin, Search } from "lucide-react";
 
 import BrandLogo from "@/src/components/shared/brand-logo";
 import { getDb } from "@/src/lib/db";
-import { companies, countries, jobs } from "@/src/lib/db/schema";
+import { companies, countries, jobs, jobProviderMappings } from "@/src/lib/db/schema";
 import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
 
 import {
@@ -163,10 +163,14 @@ export default async function JobsPage({
         workplace_type: jobs.workplaceType,
         created_at: jobs.createdAt,
         company_name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
-        source_country?: string | null,
+        source_country: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
       })
       .from(jobs)
       .leftJoin(companies, eq(jobs.companyId, companies.id))
+      .leftJoin(jobProviderMappings, and(
+        eq(jobProviderMappings.providerId, jobs.providerId),
+        eq(jobProviderMappings.externalJobId, jobs.externalJobId),
+      ))
       .where(and(...conditions))
       .orderBy(desc(jobs.createdAt))
       .limit(100);
