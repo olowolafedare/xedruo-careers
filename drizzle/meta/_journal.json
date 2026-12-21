@@ -99,6 +99,13 @@
       "when": 1797862549444,
       "tag": "0013_add-company-name-to-jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797862808859,
+      "tag": "0014_add-logo-url-to-jobs",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "hireuo_jobs" ADD COLUMN "logo_url" text;
