@@ -1,12 +1,14 @@
 import { connection } from "next/server";
-import { count } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { getDb } from "../../../lib/db";
 import {
   applications,
   candidateProfiles,
   companies,
+  jobProviders,
   jobs,
 } from "../../../lib/db/schema";
+import { getProvider } from "../../../lib/job-providers";
 
 export default async function AdminPage() {
   await connection();
