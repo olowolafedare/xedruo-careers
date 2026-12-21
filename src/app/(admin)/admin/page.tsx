@@ -8,7 +8,6 @@ import {
   jobProviders,
   jobs,
 } from "../../../lib/db/schema";
-import { getProvider } from "../../../lib/job-providers";
 
 export default async function AdminPage() {
   await connection();
