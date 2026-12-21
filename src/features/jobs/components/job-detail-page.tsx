@@ -63,12 +63,12 @@ export default async function JobDetailPage({
     applicationUrl: jobs.applicationUrl,
     provider_id: jobs.providerId,
     remoteEligibleCountries: jobs.remoteEligibleCountries,
-    company_name: companies.name,
+    company_name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
     country_code: countries.code,
     country_name: countries.name,
     source_country: sql<string>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
   }).from(jobs)
-    .innerJoin(companies, eq(jobs.companyId, companies.id))
+    .leftJoin(companies, eq(jobs.companyId, companies.id))
     .leftJoin(countries, eq(jobs.countryId, countries.id))
     .leftJoin(jobProviderMappings, and(
       eq(jobProviderMappings.providerId, jobs.providerId),
@@ -77,7 +77,7 @@ export default async function JobDetailPage({
     .where(and(
     isId ? eq(jobs.id, slug) : eq(jobs.slug, slug),
     eq(jobs.status, "published"),
-    gt(jobs.expiresAt, new Date()),
+    jobs.expiresAt ? gt(jobs.expiresAt, new Date()) : sql`true`,
   )).limit(1);
 
   if (!job) notFound();
