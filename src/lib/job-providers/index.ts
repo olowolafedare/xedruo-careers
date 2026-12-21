@@ -1,4 +1,3 @@
-import { JobProvider } from "./types";
 import { BaseJobProvider } from "./base-provider";
 import { JobbermanProvider } from "./jobberman-provider";
 import { WhatJobsProvider } from "./whatjobs-provider";
