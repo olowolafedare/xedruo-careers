@@ -24,9 +24,12 @@ function freshModules(envVars) {
   }
   Object.assign(process.env, envVars);
 
-  // Clear caches
-  delete require.cache[require.resolve("../src/lib/integrations/whatjobs/config")];
-  delete require.cache[require.resolve("../src/lib/integrations/whatjobs/client")];
+  // Clear all whatjobs-related caches to ensure fresh config + client instances
+  for (const cacheKey of Object.keys(require.cache)) {
+    if (cacheKey.includes("whatjobs")) {
+      delete require.cache[cacheKey];
+    }
+  }
 
   const configMod = require("../src/lib/integrations/whatjobs/config");
   const clientMod = require("../src/lib/integrations/whatjobs/client");
@@ -284,6 +287,14 @@ test("client: All Countries queries every enabled configured country", async () 
   ]);
 
   try {
+    // Verify config has the expected countries before searching
+    const configuredBefore = configMod.whatjobsConfig.getConfiguredCountries();
+    assert.deepEqual(
+      configuredBefore.sort(),
+      ["CA", "GB", "US"],
+      "Config should have CA, GB, US before search",
+    );
+
     const result = await clientMod.whatjobsClient.searchAllCountries({});
 
     // All three countries should be queried successfully
