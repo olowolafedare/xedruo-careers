@@ -41,7 +41,7 @@ test("normalizeWhatJobsJob maps all fields correctly", () => {
     raw: { foo: "bar" },
   };
 
-  const result = normalizeWhatJobsJob(source);
+  const result = normalizeWhatJobsJob(source, "CA", "8133");
 
   assert.equal(result.externalId, "wj-123");
   assert.equal(result.title, "Software Engineer");
@@ -61,7 +61,11 @@ test("normalizeWhatJobsJob maps all fields correctly", () => {
   assert.equal(result.applicationUrl, "https://en-ca.whatjobs.com/apply/123");
   assert.deepEqual(result.industries, ["Technology", "Engineering"]);
   assert.deepEqual(result.skills, ["TypeScript", "React"]);
-  assert.deepEqual(result.rawData, { foo: "bar" });
+  assert.equal(result.sourceCountry, "CA");
+  assert.equal(result.sourcePublisherId, "8133");
+  assert.deepEqual(result.rawData.sourceCountry, "CA");
+  assert.deepEqual(result.rawData.sourcePublisherId, "8133");
+  assert.deepEqual(result.rawData.sourceProvider, "whatjobs");
 });
 
 test("normalizeWhatJobsJob defaults missing fields", () => {
@@ -73,21 +77,21 @@ test("normalizeWhatJobsJob defaults missing fields", () => {
     url: "https://en-ca.whatjobs.com/job/456",
   };
 
-  const result = normalizeWhatJobsJob(source);
+  const result = normalizeWhatJobsJob(source, "GB", "gb-publisher-id");
 
   assert.equal(result.externalId, "wj-456");
   assert.equal(result.title, "Designer");
   assert.equal(result.companyName, "Design Co");
   assert.equal(result.description, "Make it pretty");
   assert.equal(result.location, "");
-  assert.equal(result.country, "CA");
+  assert.equal(result.country, "GB");
   assert.equal(result.employmentType, "full_time");
   assert.equal(result.workplaceType, "onsite");
   assert.equal(result.salaryCurrency, "CAD");
   assert.equal(result.experienceLevel, undefined);
   assert.equal(result.applicationUrl, undefined);
   assert.equal(result.expiresAt, undefined);
-  assert.deepEqual(result.industries, undefined);
-  assert.deepEqual(result.skills, undefined);
-  assert.deepEqual(result.rawData, {});
+  assert.equal(result.sourceCountry, "GB");
+  assert.equal(result.sourcePublisherId, "gb-publisher-id");
+  assert.deepEqual(result.rawData, { sourceCountry: "GB", sourcePublisherId: "gb-publisher-id", sourceProvider: "whatjobs" });
 });

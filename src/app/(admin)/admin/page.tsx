@@ -61,9 +61,6 @@ export default async function AdminPage() {
 
   const countryConfigs = allCountries.map(country => {
     const config = whatjobsConfig.getCountryConfig(country.code);
-    const jobCountByCountry = whatjobsProviderRow
-      ? 0
-      : 0;
     return {
       countryCode: config.countryCode,
       countryName: country.name,
