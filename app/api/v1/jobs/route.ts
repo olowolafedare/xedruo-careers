@@ -1,12 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { and, count, desc, eq, lte, or } from "drizzle-orm";
+import { and, count, desc, eq, lte } from "drizzle-orm";
 import { getDb } from "@/src/lib/db";
 import {
   companies,
   companyMemberships,
   jobs,
-  jobProviderMappings,
-  jobProviders,
 } from "@/src/lib/db/schema";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
@@ -20,23 +18,11 @@ import {
 } from "@/src/lib/pagination";
 import {
   createJobSlug,
-  jobCreationRoles,
   parseJobInput,
 } from "@/src/features/jobs/schemas/job-schema";
 import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
 import { normalizeWhatJobsJob } from "@/src/lib/integrations/whatjobs/normalizer";
 import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
-
-const ALLOWED_EMPLOYMENT_TYPES = [
-  "full_time",
-  "part_time",
-  "contract",
-  "internship",
-  "temporary",
-  "freelance",
-] as const;
-
-const ALLOWED_WORKPLACE_TYPES = ["onsite", "remote", "hybrid"] as const;
 
 const JOB_CREATION_ROLES = [
   "owner",
@@ -259,11 +245,8 @@ export async function GET(request: NextRequest) {
     }
 
     if (countryFilter && countryFilter !== "all") {
-      dbConditions.push(
-        or(
-          eq(jobs.countryId, countryFilter),
-
-    const [totalResult, dbJobRows] = await Promise.all([
+      dbConditions.push(eq(jobs.countryId, countryFilter));
+    }
       db
         .select({ total: count() })
         .from(jobs)
