@@ -67,8 +67,14 @@ function sanitizeSalary(info: SalaryInfo): SalaryInfo {
 }
 
 function extractJobId(url: string): string | null {
-  const match = url.match(/pub_api__cpl__(\d+)__/);
-  return match ? match[1] : null;
+  const match = url.match(/cpl__(\d+)__\d+/);
+  if (match) return match[1];
+  try {
+    const u = new URL(url);
+    return u.origin + u.pathname;
+  } catch {
+    return url.split("?")[0];
+  }
 }
 
 function stripHtml(html: string): string {
