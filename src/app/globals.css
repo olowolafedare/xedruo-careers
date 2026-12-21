@@ -37,9 +37,9 @@ body {
 
 html.dark {
   color-scheme: dark;
-  --background: #090e1a;
+  --background: #0b1220;
   --foreground: #f1f5f9;
-  --card: #0f172a;
+  --card: #131c2e;
   --muted: #94a3b8;
   --border: #1e293b;
   --color-background: var(--background);
@@ -351,83 +351,541 @@ html.dark .skeleton::after {
   }
 }
 
-/* Dark mode adjustments for common components */
-html.dark [class~="bg-white"] {
-  background-color: #0f172a !important;
-}
-html.dark [class~="bg-slate-50"] {
-  background-color: #162032 !important;
-}
-html.dark [class~="text-slate-900"],
-html.dark [class~="text-slate-800"] {
-  color: #f8fafc !important;
-}
-html.dark [class~="text-slate-700"],
-html.dark [class~="text-slate-600"] {
-  color: #cbd5e1 !important;
-}
-html.dark [class~="text-slate-500"] {
-  color: #94a3b8 !important;
-}
-html.dark [class~="border-slate-100"],
-html.dark [class~="border-slate-200"],
-html.dark [class~="border-blue-100"] {
-  border-color: #1e293b !important;
+/* ---------------------------------------------------------------
+   Dark theme
+   Pages are styled with light utility classes, so dark mode remaps
+   each light colour to a dark one here, for every page. Use the same
+   utility classes in new pages and they pick this up automatically.
+   The landing page is a fixed, light brand experience and is left out.
+   --------------------------------------------------------------- */
+html.dark {
+  --dark-page: #0b1220;
+  --dark-card: #131c2e;
+  --dark-raised: #1c2740;
+  --dark-tint: #1a2a4a;
+  --dark-tint-strong: #22396a;
+  --dark-line: #2a3850;
+  --dark-line-strong: #3b5079;
+  --dark-text: #f1f5f9;
+  --dark-text-soft: #cbd5e1;
+  --dark-text-muted: #a3b1c6;
+  --dark-text-faint: #8b9ab2;
+  --dark-link: #8ab4ff;
+
+  /* Surfaces */
+  :is(
+  [class~="bg-[#F8FAFF]"],
+  [class~="bg-[#F7FAFF]"],
+  [class~="bg-[#FBFCFF]"],
+  [class~="bg-[#F5F8FE]"],
+  [class~="bg-slate-50"],
+  [class~="bg-gray-50"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: var(--dark-page);
+  }
+  :is(
+  [class~="bg-white"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: var(--dark-card);
+  }
+  :is(
+  [class~="bg-white/80"],
+  [class~="bg-white/90"],
+  [class~="bg-white/95"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(19 28 46 / 95%);
+  }
+  :is(
+  [class~="bg-slate-100"],
+  [class~="bg-gray-100"],
+  [class~="bg-[#E2E8F0]"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: var(--dark-raised);
+  }
+  :is(
+  [class~="bg-[#F2F6FE]"],
+  [class~="bg-[#EAF1FF]"],
+  [class~="bg-[#F3F7FE]"],
+  [class~="bg-[#E8F0FE]"],
+  [class~="bg-[#E4EDFF]"],
+  [class~="bg-[#E9F1FF]"],
+  [class~="bg-blue-50"],
+  [class~="bg-blue-50/50"],
+  [class~="bg-blue-50/60"],
+  [class~="bg-blue-50/70"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: var(--dark-tint);
+  }
+  :is(
+  [class~="bg-blue-100"],
+  [class~="bg-[#DCE9FF]"],
+  [class~="bg-[#DCE9FF]/70"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: var(--dark-tint-strong);
+  }
+  [class*="bg-[linear-gradient(180deg,#F"]:not(.landing-page, .landing-page *) {
+    background-image: linear-gradient(180deg, var(--dark-page), #101a2e);
+  }
+  :is(
+  [class~="from-[#F2F6FE]"]
+  ):not(.landing-page, .landing-page *) {
+    --tw-gradient-from: var(--dark-page);
+  }
+  :is(
+  [class~="via-[#F8FAFF]"]
+  ):not(.landing-page, .landing-page *) {
+    --tw-gradient-via: #0e1728;
+  }
+  :is(
+  [class~="to-[#EDF3FC]"]
+  ):not(.landing-page, .landing-page *) {
+    --tw-gradient-to: #101a2e;
+  }
+
+  /* Text */
+  :is(
+  [class~="text-[#0B1B3D]"],
+  [class~="text-[#03063D]"],
+  [class~="text-slate-900"],
+  [class~="text-slate-800"],
+  [class~="text-gray-900"],
+  [class~="text-gray-800"]
+  ):not(.landing-page, .landing-page *) {
+    color: var(--dark-text);
+  }
+  :is(
+  [class~="text-[#475569]"],
+  [class~="text-[#33415C]"],
+  [class~="text-slate-700"],
+  [class~="text-slate-600"],
+  [class~="text-gray-700"],
+  [class~="text-gray-600"]
+  ):not(.landing-page, .landing-page *) {
+    color: var(--dark-text-soft);
+  }
+  :is(
+  [class~="text-[#64748B]"],
+  [class~="text-slate-500"],
+  [class~="text-gray-500"]
+  ):not(.landing-page, .landing-page *) {
+    color: var(--dark-text-muted);
+  }
+  :is(
+  [class~="text-[#94A3B8]"],
+  [class~="text-slate-400"],
+  [class~="text-gray-400"]
+  ):not(.landing-page, .landing-page *) {
+    color: var(--dark-text-faint);
+  }
+  :is(
+  [class~="text-[#1746D1]"],
+  [class~="text-[#1237A8]"],
+  [class~="text-[#2457D6]"],
+  [class~="text-[#2C6AF6]"],
+  [class~="text-blue-600"],
+  [class~="text-blue-700"],
+  [class~="text-blue-800"],
+  [class~="text-blue-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: var(--dark-link);
+  }
+  [class*="placeholder:text-"]:not(.landing-page, .landing-page *)::placeholder {
+    color: var(--dark-text-faint);
+  }
+
+  /* Lines */
+  :is(
+  [class~="border-[#E2E8F0]"],
+  [class~="border-[#E7EEFA]"],
+  [class~="border-[#CFDDF4]"],
+  [class~="border-[#E0E9F7]"],
+  [class~="border-[#DCE7FB]"],
+  [class~="border-[#EDF3FC]"],
+  [class~="border-[#EFF3FC]"],
+  [class~="border-[#E6EEFB]"],
+  [class~="border-[#E4ECF9]"],
+  [class~="border-[#D8E4F8]"],
+  [class~="border-[#EDF2FB]"],
+  [class~="border-[#D3E2FF]"],
+  [class~="border-slate-100"],
+  [class~="border-slate-200"],
+  [class~="border-gray-200"],
+  [class~="border-blue-100"],
+  [class~="border-blue-100/80"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: var(--dark-line);
+  }
+  :is(
+  [class~="border-blue-200"],
+  [class~="border-slate-300"],
+  [class~="border-[#CBD5E1]"],
+  [class~="border-gray-300"],
+  [class~="border-[#C9DEFE]"],
+  [class~="border-[#BDD1F5]"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: var(--dark-line-strong);
+  }
+  [class~="divide-[#E2E8F0]"]:not(.landing-page, .landing-page *) > * {
+    border-color: var(--dark-line);
+  }
+
+  /* Status colours */
+  :is(
+  [class~="bg-emerald-50"],
+  [class~="bg-emerald-50/70"],
+  [class~="bg-emerald-100"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(16 185 129 / 16%);
+  }
+  :is(
+  [class~="text-emerald-500"],
+  [class~="text-emerald-600"],
+  [class~="text-emerald-700"],
+  [class~="text-emerald-800"],
+  [class~="text-emerald-900"],
+  [class~="text-[#0F7B57]"]
+  ):not(.landing-page, .landing-page *) {
+    color: #6ee7b7;
+  }
+  :is(
+  [class~="border-emerald-100"],
+  [class~="border-emerald-200"],
+  [class~="border-emerald-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(16 185 129 / 38%);
+  }
+  :is(
+  [class~="bg-green-50"],
+  [class~="bg-green-100"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(34 197 94 / 16%);
+  }
+  :is(
+  [class~="text-green-500"],
+  [class~="text-green-600"],
+  [class~="text-green-700"],
+  [class~="text-green-800"],
+  [class~="text-green-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: #86efac;
+  }
+  :is(
+  [class~="border-green-100"],
+  [class~="border-green-200"],
+  [class~="border-green-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(34 197 94 / 38%);
+  }
+  :is(
+  [class~="bg-red-50"],
+  [class~="bg-red-100"],
+  [class~="bg-red-50/90"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(239 68 68 / 16%);
+  }
+  :is(
+  [class~="text-red-500"],
+  [class~="text-red-600"],
+  [class~="text-red-700"],
+  [class~="text-red-800"],
+  [class~="text-red-900"],
+  [class~="text-[#BE123C]"]
+  ):not(.landing-page, .landing-page *) {
+    color: #fca5a5;
+  }
+  :is(
+  [class~="border-red-100"],
+  [class~="border-red-200"],
+  [class~="border-red-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(239 68 68 / 38%);
+  }
+  :is(
+  [class~="bg-rose-50"],
+  [class~="bg-rose-100"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(244 63 94 / 16%);
+  }
+  :is(
+  [class~="text-rose-500"],
+  [class~="text-rose-600"],
+  [class~="text-rose-700"],
+  [class~="text-rose-800"],
+  [class~="text-rose-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: #fda4af;
+  }
+  :is(
+  [class~="border-rose-100"],
+  [class~="border-rose-200"],
+  [class~="border-rose-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(244 63 94 / 38%);
+  }
+  :is(
+  [class~="bg-amber-50"],
+  [class~="bg-amber-100"],
+  [class~="bg-amber-50/70"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(245 158 11 / 16%);
+  }
+  :is(
+  [class~="text-amber-500"],
+  [class~="text-amber-600"],
+  [class~="text-amber-700"],
+  [class~="text-amber-800"],
+  [class~="text-amber-900"],
+  [class~="text-[#B45309]"],
+  [class~="text-[#7A6248]"]
+  ):not(.landing-page, .landing-page *) {
+    color: #fcd34d;
+  }
+  :is(
+  [class~="border-amber-100"],
+  [class~="border-amber-200"],
+  [class~="border-amber-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(245 158 11 / 38%);
+  }
+  :is(
+  [class~="bg-yellow-50"],
+  [class~="bg-yellow-100"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(234 179 8 / 16%);
+  }
+  :is(
+  [class~="text-yellow-500"],
+  [class~="text-yellow-600"],
+  [class~="text-yellow-700"],
+  [class~="text-yellow-800"],
+  [class~="text-yellow-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: #fde047;
+  }
+  :is(
+  [class~="border-yellow-100"],
+  [class~="border-yellow-200"],
+  [class~="border-yellow-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(234 179 8 / 38%);
+  }
+  :is(
+  [class~="bg-orange-50"],
+  [class~="bg-orange-100"],
+  [class~="bg-[#FFF8F3]"],
+  [class~="bg-[#FFEDDD]"],
+  [class~="bg-[#FFF1E7]"],
+  [class~="bg-[#FBE3D7]"],
+  [class~="bg-[#FBE3D7]/60"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(249 115 22 / 16%);
+  }
+  :is(
+  [class~="text-orange-500"],
+  [class~="text-orange-600"],
+  [class~="text-orange-700"],
+  [class~="text-orange-800"],
+  [class~="text-orange-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: #fdba74;
+  }
+  :is(
+  [class~="border-orange-100"],
+  [class~="border-orange-200"],
+  [class~="border-orange-300"],
+  [class~="border-[#F6D9C7]"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(249 115 22 / 38%);
+  }
+  :is(
+  [class~="bg-purple-50"],
+  [class~="bg-purple-100"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(168 85 247 / 16%);
+  }
+  :is(
+  [class~="text-purple-500"],
+  [class~="text-purple-600"],
+  [class~="text-purple-700"],
+  [class~="text-purple-800"],
+  [class~="text-purple-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: #d8b4fe;
+  }
+  :is(
+  [class~="border-purple-100"],
+  [class~="border-purple-200"],
+  [class~="border-purple-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(168 85 247 / 38%);
+  }
+  :is(
+  [class~="bg-indigo-50"],
+  [class~="bg-indigo-100"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(99 102 241 / 16%);
+  }
+  :is(
+  [class~="text-indigo-500"],
+  [class~="text-indigo-600"],
+  [class~="text-indigo-700"],
+  [class~="text-indigo-800"],
+  [class~="text-indigo-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: #a5b4fc;
+  }
+  :is(
+  [class~="border-indigo-100"],
+  [class~="border-indigo-200"],
+  [class~="border-indigo-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(99 102 241 / 38%);
+  }
+  :is(
+  [class~="bg-pink-50"],
+  [class~="bg-pink-100"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(236 72 153 / 16%);
+  }
+  :is(
+  [class~="text-pink-500"],
+  [class~="text-pink-600"],
+  [class~="text-pink-700"],
+  [class~="text-pink-800"],
+  [class~="text-pink-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: #f9a8d4;
+  }
+  :is(
+  [class~="border-pink-100"],
+  [class~="border-pink-200"],
+  [class~="border-pink-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(236 72 153 / 38%);
+  }
+  :is(
+  [class~="bg-teal-50"],
+  [class~="bg-teal-100"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(20 184 166 / 16%);
+  }
+  :is(
+  [class~="text-teal-500"],
+  [class~="text-teal-600"],
+  [class~="text-teal-700"],
+  [class~="text-teal-800"],
+  [class~="text-teal-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: #5eead4;
+  }
+  :is(
+  [class~="border-teal-100"],
+  [class~="border-teal-200"],
+  [class~="border-teal-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(20 184 166 / 38%);
+  }
+  :is(
+  [class~="bg-cyan-50"],
+  [class~="bg-cyan-100"]
+  ):not(.landing-page, .landing-page *) {
+    background-color: rgb(6 182 212 / 16%);
+  }
+  :is(
+  [class~="text-cyan-500"],
+  [class~="text-cyan-600"],
+  [class~="text-cyan-700"],
+  [class~="text-cyan-800"],
+  [class~="text-cyan-900"]
+  ):not(.landing-page, .landing-page *) {
+    color: #67e8f9;
+  }
+  :is(
+  [class~="border-cyan-100"],
+  [class~="border-cyan-200"],
+  [class~="border-cyan-300"]
+  ):not(.landing-page, .landing-page *) {
+    border-color: rgb(6 182 212 / 38%);
+  }
+
+  /* Hover and focus */
+  :is(
+  [class~="hover:bg-white"],
+  [class~="hover:bg-slate-50"],
+  [class~="hover:bg-slate-50/60"],
+  [class~="hover:bg-slate-50/80"],
+  [class~="hover:bg-[#F8FAFF]"]
+  ):not(.landing-page, .landing-page *):hover {
+    background-color: var(--dark-raised);
+  }
+  :is(
+  [class~="hover:bg-blue-50"],
+  [class~="hover:bg-blue-50/40"],
+  [class~="hover:bg-[#F3F7FF]"]
+  ):not(.landing-page, .landing-page *):hover {
+    background-color: var(--dark-tint);
+  }
+  :is(
+  [class~="hover:bg-blue-100"]
+  ):not(.landing-page, .landing-page *):hover {
+    background-color: var(--dark-tint-strong);
+  }
+  :is(
+  [class~="hover:bg-red-100"]
+  ):not(.landing-page, .landing-page *):hover {
+    background-color: rgb(239 68 68 / 26%);
+  }
+  :is(
+  [class~="hover:bg-emerald-100"],
+  [class~="hover:bg-green-100"]
+  ):not(.landing-page, .landing-page *):hover {
+    background-color: rgb(16 185 129 / 26%);
+  }
+  :is(
+  [class~="hover:text-[#1746D1]"],
+  [class~="hover:text-[#1237a8]"],
+  [class~="hover:text-[#1237A8]"],
+  [class~="hover:text-blue-700"]
+  ):not(.landing-page, .landing-page *):hover {
+    color: var(--dark-link);
+  }
+  :is(
+  [class~="hover:text-[#0B1B3D]"],
+  [class~="hover:text-slate-700"]
+  ):not(.landing-page, .landing-page *):hover {
+    color: var(--dark-text);
+  }
+  :is(
+  [class~="hover:border-blue-200"],
+  [class~="hover:border-[#BDD1F5]"],
+  [class~="hover:border-[#C9D8F2]"],
+  [class~="hover:border-slate-300"]
+  ):not(.landing-page, .landing-page *):hover {
+    border-color: var(--dark-line-strong);
+  }
+  :is(
+  [class~="focus:bg-white"]
+  ):not(.landing-page, .landing-page *):focus {
+    background-color: var(--dark-page);
+  }
+  :is(
+  [class~="focus:border-[#1746D1]"],
+  [class~="focus:border-blue-500"]
+  ):not(.landing-page, .landing-page *):focus {
+    border-color: #5b8def;
+  }
+  :is(
+  [class~="focus:ring-blue-50"],
+  [class~="focus:ring-blue-100"]
+  ):not(.landing-page, .landing-page *):focus {
+    --tw-ring-color: rgb(91 141 239 / 30%);
+  }
 }
 
-html.dark .workspace-shell [class*="bg-[#F8FAFF]"],
-html.dark .workspace-shell [class*="bg-[#F2F6FE]"],
-html.dark .workspace-shell [class~="bg-blue-50"],
-html.dark .workspace-shell [class~="bg-blue-50/70"] {
-  background-color: #162032 !important;
-}
-html.dark .workspace-shell [class~="bg-white/95"] {
-  background-color: rgb(15 23 42 / 95%) !important;
-}
-html.dark .workspace-shell [class*="text-[#0B1B3D]"],
-html.dark .workspace-shell [class*="text-[#475569]"] {
-  color: #f1f5f9 !important;
-}
-html.dark .workspace-shell [class*="text-[#64748B]"] {
-  color: #94a3b8 !important;
-}
-html.dark .workspace-shell [class*="border-[#E2E8F0]"],
-html.dark .workspace-shell [class~="border-blue-100"] {
-  border-color: #1e293b !important;
-}
-html.dark .workspace-shell [class~="focus:bg-white"]:focus {
-  background-color: #0f172a !important;
-}
-
-/* The landing page is a fixed, light brand experience. Keep its
-   surfaces and form fields on-brand even when the app is in dark mode. */
 .landing-page {
   color-scheme: light;
   --font-sans: var(--font-manrope), -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
-}
-
-html.dark .landing-page [class~="bg-white"] {
-  background-color: #ffffff !important;
-}
-html.dark .landing-page [class~="bg-slate-50"] {
-  background-color: #f8fafc !important;
-}
-html.dark .landing-page [class~="text-slate-900"],
-html.dark .landing-page [class~="text-slate-800"] {
-  color: #0f172a !important;
-}
-html.dark .landing-page [class~="text-slate-700"],
-html.dark .landing-page [class~="text-slate-600"] {
-  color: #334155 !important;
-}
-html.dark .landing-page [class~="text-slate-500"] {
-  color: #64748b !important;
-}
-html.dark .landing-page [class~="border-slate-200"],
-html.dark .landing-page [class~="border-slate-100"],
-html.dark .landing-page [class~="border-blue-100"] {
-  border-color: #e2e8f0 !important;
 }
 
 ::selection {

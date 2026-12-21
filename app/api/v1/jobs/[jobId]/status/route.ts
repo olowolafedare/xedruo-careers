@@ -9,6 +9,10 @@ import {
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
+import {
+  missingForPublishing,
+  publicationDates,
+} from "@/src/features/jobs/schemas/job-schema";
 
 const allowedStatuses = [
   "draft",
@@ -55,6 +59,8 @@ export const PATCH = withCentralAuthErrors(async function PATCH(
       .select({
         id: jobs.id,
         companyId: jobs.companyId,
+        title: jobs.title,
+        description: jobs.description,
       })
       .from(jobs)
       .where(eq(jobs.id, jobId))
@@ -89,6 +95,15 @@ export const PATCH = withCentralAuthErrors(async function PATCH(
       );
     }
 
+    // Auto-saved drafts can be unfinished, so check before one goes live.
+    const missing = nextStatus === "published" ? missingForPublishing(job) : [];
+    if (missing.length) {
+      return NextResponse.json(
+        { error: `Finish this draft before publishing: add ${missing.join(" and ")}` },
+        { status: 400 },
+      );
+    }
+
     await db
       .update(jobs)
       .set({
@@ -96,10 +111,7 @@ export const PATCH = withCentralAuthErrors(async function PATCH(
         updatedBy: auth.account.id,
         updatedAt: new Date(),
         ...(nextStatus === "published"
-          ? {
-              publishedAt: new Date(),
-              expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-            }
+          ? publicationDates()
           : {}),
       })
       .where(eq(jobs.id, jobId));

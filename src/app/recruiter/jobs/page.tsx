@@ -116,6 +116,14 @@ export default async function RecruiterJobsPage({
                       dateStyle: "medium",
                     })}
                   </p>
+                  {canManageJobs && job.status === "draft" && (
+                    <Link
+                      href={`/recruiter/jobs/new?draft=${job.id}`}
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#1746D1] hover:underline"
+                    >
+                      Continue editing <ArrowRight size={13} />
+                    </Link>
+                  )}
                 </div>
 
                 <p className="text-sm text-[#475569]">
