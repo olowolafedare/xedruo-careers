@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export type CountryCode = string;
 
-const countryPublisherSchema = z.record(z.string().min(1, "Publisher ID must not be empty"));
+const countryPublisherSchema = z.record(z.string(), z.string().min(1, "Publisher ID must not be empty"));
 
 export interface WhatJobsCountryConfig {
   countryCode: CountryCode;
@@ -52,7 +52,7 @@ export class WhatJobsConfig {
     }
 
     for (const [countryCode, publisherId] of Object.entries(parsed.data)) {
-      map.set(countryCode, publisherId);
+      map.set(countryCode.toUpperCase(), publisherId);
     }
 
     return map;
