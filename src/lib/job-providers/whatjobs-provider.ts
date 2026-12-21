@@ -4,6 +4,8 @@ import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
 import { normalizeWhatJobsJob } from "@/src/lib/integrations/whatjobs/normalizer";
 import type { WhatJobsJob } from "@/src/lib/integrations/whatjobs/types";
 
+const ALL_COUNTRIES = "all";
+
 export class WhatJobsProvider extends BaseJobProvider {
   id = "whatjobs";
   name = "WhatJobs";
@@ -14,7 +16,19 @@ export class WhatJobsProvider extends BaseJobProvider {
   syncFrequencyHours = 24;
 
   async fetchJobs(params?: ProviderFetchParams): Promise<ProviderJob[]> {
-    const countryCode = params?.country ?? "CA";
+    const countryCode = params?.country ?? ALL_COUNTRIES;
+
+    if (countryCode === ALL_COUNTRIES) {
+      return this.fetchAllCountries(params);
+    }
+
+    return this.fetchCountryJobs(countryCode, params);
+  }
+
+  private async fetchCountryJobs(
+    countryCode: string,
+    params?: ProviderFetchParams,
+  ): Promise<ProviderJob[]> {
     const allJobs: ProviderJob[] = [];
     let page = params?.page ?? 1;
     const limit = params?.limit ?? 50;
@@ -40,6 +54,48 @@ export class WhatJobsProvider extends BaseJobProvider {
       } catch (error) {
         console.error(`WhatJobs fetch error on page ${page} for country ${countryCode}:`, error);
         break;
+      }
+    }
+
+    return allJobs;
+  }
+
+  private async fetchAllCountries(
+    params?: ProviderFetchParams,
+  ): Promise<ProviderJob[]> {
+    const configuredCountries = whatjobsConfig.getConfiguredCountries();
+
+    if (configuredCountries.length === 0) {
+      return [];
+    }
+
+    const allJobs: ProviderJob[] = [];
+    const seen = new Set<string>();
+
+    for (const countryCode of configuredCountries) {
+      try {
+        const { response, publisherId } = await whatjobsClient.searchJobs(countryCode, {
+          keyword: params?.keyword,
+          location: params?.country,
+          radius: 50,
+          limit: params?.limit ?? 50,
+          page: params?.page ?? 1,
+        });
+
+        const providerJobs = (response.jobs ?? []).map(job =>
+          normalizeWhatJobsJob(job, countryCode, publisherId),
+        );
+
+        for (const job of providerJobs) {
+          const dedupeKey = `${job.externalId}|${job.sourceCountry}|${job.sourcePublisherId}`;
+          if (!seen.has(dedupeKey)) {
+            seen.add(dedupeKey);
+            allJobs.push(job);
+          }
+        }
+      } catch (error) {
+        console.error(`WhatJobs fetch error for country ${countryCode}:`, error);
+        continue;
       }
     }
 
@@ -88,4 +144,10 @@ export class WhatJobsProvider extends BaseJobProvider {
   ): ProviderJob {
     return normalizeWhatJobsJob(job, countryCode, publisherId);
   }
+
+  static isAllCountries(countryCode?: string): boolean {
+    return countryCode === ALL_COUNTRIES;
+  }
 }
+
+export { ALL_COUNTRIES };
