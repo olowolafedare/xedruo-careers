@@ -77,15 +77,17 @@ function mapDbJobToProviderJobResult(
     employment_type: string;
     workplace_type: string;
     created_at: Date;
-    company: { id: string; name: string; slug: string };
+    company: { id: string; name: string; slug: string } | null;
     provider_id: string | null;
     external_job_url: string | null;
     application_url: string | null;
   },
   sourceCountry: string | null,
 ): ProviderJobResult {
+  const company = row.company ?? { id: "", name: "Company not disclosed", slug: "company-not-disclosed" };
   return {
     ...row,
+    company,
     source_country: sourceCountry,
     source_publisher_id: null,
   };
