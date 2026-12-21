@@ -1,5 +1,5 @@
 import { whatjobsConfig } from "./config";
-import type { WhatJobsApiResponse, WhatJobsJob, WhatJobsSearchParams } from "./types";
+import type { WhatJobsApiResponse, WhatJobsJob, WhatJobsSearchParams, WhatJobsTrackingInfo } from "./types";
 
 function extractVisitorIp(headers: Headers): string {
   const cfConnectingIp = headers.get("CF-Connecting-IP");
