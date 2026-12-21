@@ -37,23 +37,24 @@ export class WhatJobsProvider extends BaseJobProvider {
     let page = params?.page ?? 1;
     const limit = params?.limit ?? 50;
     const maxPages = 10;
+    let lastPage = page;
 
-    while (page <= maxPages) {
+    while (page <= maxPages && page <= lastPage) {
       try {
         const { response, publisherId } = await whatjobsClient.searchJobs(countryCode, {
           keyword: params?.keyword,
-          location: params?.country,
           radius: 50,
           limit,
           page,
         });
 
-        const providerJobs = (response.jobs ?? []).map(job =>
+        const providerJobs = (response.data ?? []).map(job =>
           normalizeWhatJobsJob(job, countryCode, publisherId),
         );
         allJobs.push(...providerJobs);
 
-        if (!response.has_more || providerJobs.length === 0) break;
+        lastPage = response.last_page ?? page;
+        if (providerJobs.length === 0) break;
         page++;
       } catch (error) {
         console.error(`WhatJobs fetch error on page ${page} for country ${countryCode}:`, error);
@@ -86,7 +87,7 @@ export class WhatJobsProvider extends BaseJobProvider {
           page: params?.page ?? 1,
         });
 
-        const providerJobs = (response.jobs ?? []).map(job =>
+        const providerJobs = (response.data ?? []).map(job =>
           normalizeWhatJobsJob(job, countryCode, publisherId),
         );
 
