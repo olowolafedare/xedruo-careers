@@ -65,6 +65,7 @@ export interface MappedJobData {
   title: string;
   slug: string;
   description: string;
+  companyName?: string;
   responsibilities?: string;
   requirements?: string;
   employmentType: "full_time" | "part_time" | "contract" | "temporary" | "internship" | "freelance";

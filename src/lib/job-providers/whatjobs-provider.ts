@@ -120,6 +120,7 @@ export class WhatJobsProvider extends BaseJobProvider {
       title: providerJob.title,
       slug: this.generateSlug(providerJob.title),
       description: providerJob.description,
+      companyName: providerJob.companyName,
       responsibilities: providerJob.responsibilities,
       requirements: providerJob.requirements,
       employmentType: providerJob.employmentType,
