@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { and, count, desc, eq, lte } from "drizzle-orm";
+import { and, count, desc, eq, lte, or } from "drizzle-orm";
 import { getDb } from "@/src/lib/db";
 import {
   companies,
   companyMemberships,
   jobs,
+  jobProviderMappings,
+  jobProviders,
 } from "@/src/lib/db/schema";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
@@ -21,13 +23,203 @@ import {
   jobCreationRoles,
   parseJobInput,
 } from "@/src/features/jobs/schemas/job-schema";
+import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
+import { normalizeWhatJobsJob } from "@/src/lib/integrations/whatjobs/normalizer";
+import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
+
+const ALLOWED_EMPLOYMENT_TYPES = [
+  "full_time",
+  "part_time",
+  "contract",
+  "internship",
+  "temporary",
+  "freelance",
+] as const;
+
+const ALLOWED_WORKPLACE_TYPES = ["onsite", "remote", "hybrid"] as const;
+
+const JOB_CREATION_ROLES = [
+  "owner",
+  "admin",
+  "hr_manager",
+  "recruiter",
+] as const;
+
+function createJobSlug(title: string) {
+  const base = title
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 150);
+
+  return `${base || "job"}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+interface ProviderJobResult {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  requirements: string | null;
+  responsibilities: string | null;
+  location: string | null;
+  employment_type: string;
+  workplace_type: string;
+  created_at: Date;
+  company: {
+    id: string;
+    name: string;
+    slug: string;
+  };
+  provider_id: string | null;
+  external_job_url: string | null;
+  application_url: string | null;
+  source_country: string | null;
+  source_publisher_id: string | null;
+}
+
+function mapDbJobToProviderJobResult(
+  row: {
+    id: string;
+    slug: string;
+    title: string;
+    description: string;
+    requirements: string | null;
+    responsibilities: string | null;
+    location: string | null;
+    employment_type: string;
+    workplace_type: string;
+    created_at: Date;
+    company: { id: string; name: string; slug: string };
+    provider_id: string | null;
+    external_job_url: string | null;
+    application_url: string | null;
+  },
+  sourceCountry: string | null,
+): ProviderJobResult {
+  return {
+    ...row,
+    source_country: sourceCountry,
+    source_publisher_id: null,
+  };
+}
+
+async function fetchWhatJobsLive(
+  countryCode: string | "all",
+  keyword?: string,
+  location?: string,
+  page: number = 1,
+  limit: number = 50,
+): Promise<{
+  jobs: ProviderJobResult[];
+  total: number;
+  countryResults: Array<{
+    countryCode: string;
+    success: boolean;
+    jobCount: number;
+    error?: string;
+  }>;
+}> {
+  const allJobs: ProviderJobResult[] = [];
+  const countryResults: Array<{
+    countryCode: string;
+    success: boolean;
+    jobCount: number;
+    error?: string;
+  }> = [];
+
+  const countriesToQuery =
+    countryCode === "all"
+      ? whatjobsConfig.getConfiguredCountries()
+      : [countryCode];
+
+  for (const cc of countriesToQuery) {
+    const publisherId = whatjobsConfig.getPublisherId(cc);
+    if (!publisherId) {
+      countryResults.push({
+        countryCode: cc,
+        success: false,
+        jobCount: 0,
+        error: "No publisher ID configured",
+      });
+      continue;
+    }
+
+    try {
+      const { response } = await whatjobsClient.searchJobs(cc, {
+        keyword,
+        location,
+        limit,
+        page,
+      });
+
+      const providerJobs = (response.jobs ?? []).map(job => {
+        const normalized = normalizeWhatJobsJob(job, cc, publisherId);
+        return {
+          id: `wj-${normalized.sourceCountry}-${normalized.externalId}`,
+          slug: normalized.externalId,
+          title: normalized.title,
+          description: normalized.description,
+          requirements: normalized.requirements ?? null,
+          responsibilities: normalized.responsibilities ?? null,
+          location: normalized.location,
+          employment_type: normalized.employmentType,
+          workplace_type: normalized.workplaceType,
+          created_at: normalized.publishedAt,
+          company: {
+            id: `wj-${normalized.sourceCountry}`,
+            name: normalized.companyName,
+            slug: normalized.companyName
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .slice(0, 100),
+          },
+          provider_id: "whatjobs",
+          external_job_url: normalized.externalUrl,
+          application_url: normalized.applicationUrl ?? null,
+          source_country: normalized.sourceCountry,
+          source_publisher_id: normalized.sourcePublisherId,
+        };
+      });
+
+      allJobs.push(...providerJobs);
+      countryResults.push({
+        countryCode: cc,
+        success: true,
+        jobCount: providerJobs.length,
+      });
+    } catch (error) {
+      countryResults.push({
+        countryCode: cc,
+        success: false,
+        jobCount: 0,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  return {
+    jobs: allJobs,
+    total: allJobs.length,
+    countryResults,
+  };
+}
 
 export async function GET(request: NextRequest) {
   const requestedPage =
     request.nextUrl.searchParams.get("page") ?? undefined;
   const requestedPageSize =
     request.nextUrl.searchParams.get("pageSize") ?? undefined;
-  const providerFilter = request.nextUrl.searchParams.get("provider") ?? undefined;
+  const providerFilter =
+    request.nextUrl.searchParams.get("provider") ?? undefined;
+  const countryFilter =
+    request.nextUrl.searchParams.get("country") ?? undefined;
+  const keyword =
+    request.nextUrl.searchParams.get("q") ?? undefined;
+  const location =
+    request.nextUrl.searchParams.get("location") ?? undefined;
 
   if (
     (requestedPage !== undefined &&
@@ -55,23 +247,28 @@ export async function GET(request: NextRequest) {
     const db = getDb();
     const now = new Date();
 
-    // Close expired published vacancies whenever the public jobs API is queried.
     await db
       .update(jobs)
       .set({ status: "closed", updatedAt: now })
       .where(and(eq(jobs.status, "published"), lte(jobs.expiresAt, now)));
 
-    const jobConditions = [eq(jobs.status, "published")];
+    const dbConditions = [eq(jobs.status, "published")];
 
     if (providerFilter) {
-      jobConditions.push(eq(jobs.providerId, providerFilter));
+      dbConditions.push(eq(jobs.providerId, providerFilter));
     }
 
-    const [totalResult, jobRows] = await Promise.all([
+    if (countryFilter && countryFilter !== "all") {
+      dbConditions.push(
+        or(
+          eq(jobs.countryId, countryFilter),
+
+    const [totalResult, dbJobRows] = await Promise.all([
       db
         .select({ total: count() })
         .from(jobs)
-        .where(and(...jobConditions)),
+        .innerJoin(companies, eq(jobs.companyId, companies.id))
+        .where(and(...dbConditions)),
 
       db
         .select({
@@ -96,20 +293,99 @@ export async function GET(request: NextRequest) {
         })
         .from(jobs)
         .innerJoin(companies, eq(jobs.companyId, companies.id))
-        .where(and(...jobConditions))
+        .where(and(...dbConditions))
         .orderBy(desc(jobs.createdAt))
         .limit(pageSize)
         .offset(from),
     ]);
 
-    const total = totalResult[0]?.total ?? 0;
+    const dbTotal = totalResult[0]?.total ?? 0;
+
+    // Map DB rows to provider job result shape
+    const dbJobs: ProviderJobResult[] = dbJobRows.map((row) =>
+      mapDbJobToProviderJobResult(row, null),
+    );
+
+    // Fetch live WhatJobs results when country filter is applied
+    let liveJobs: ProviderJobResult[] = [];
+    let liveTotal = 0;
+    let countryResults: Array<{
+      countryCode: string;
+      success: boolean;
+      jobCount: number;
+      error?: string;
+    }> = [];
+
+    if (countryFilter) {
+      const liveResult = await fetchWhatJobsLive(
+        countryFilter,
+        keyword,
+        location,
+        page,
+        pageSize,
+      );
+      liveJobs = liveResult.jobs;
+      liveTotal = liveResult.total;
+      countryResults = liveResult.countryResults;
+    }
+
+    // Merge DB jobs with live WhatJobs jobs, deduplicate by external identifier
+    const seen = new Set<string>();
+    const mergedJobs: ProviderJobResult[] = [];
+
+    // Add DB jobs first
+    for (const job of dbJobs) {
+      const dedupeKey = job.provider_id
+        ? `${job.provider_id}|${job.external_job_url ?? job.slug}`
+        : `hireuo|${job.id}`;
+      if (!seen.has(dedupeKey)) {
+        seen.add(dedupeKey);
+        mergedJobs.push(job);
+      }
+    }
+
+    // Add live WhatJobs jobs
+    for (const job of liveJobs) {
+      const dedupeKey = `whatjobs|${job.source_country}|${job.external_job_url ?? job.slug}`;
+      if (!seen.has(dedupeKey)) {
+        seen.add(dedupeKey);
+        mergedJobs.push(job);
+      }
+    }
+
+    // Apply keyword/location filtering on merged results (for live API results that
+    // may not have been filtered server-side by WhatJobs)
+    const filteredJobs = mergedJobs.filter((job) => {
+      if (keyword) {
+        const k = keyword.toLowerCase();
+        const matchesTitle = job.title.toLowerCase().includes(k);
+        const matchesDesc = job.description.toLowerCase().includes(k);
+        const matchesCompany = job.company.name.toLowerCase().includes(k);
+        if (!matchesTitle && !matchesDesc && !matchesCompany) {
+          return false;
+        }
+      }
+      if (location) {
+        const l = location.toLowerCase();
+        const matchesLocation = job.location
+          ?.toLowerCase()
+          .includes(l);
+        if (!matchesLocation) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const total = filteredJobs.length;
+    const paginatedJobs = filteredJobs.slice(from, from + pageSize);
 
     return NextResponse.json({
-      jobs: jobRows.map((job) => ({
+      jobs: paginatedJobs.map((job) => ({
         ...job,
         city: job.location,
         state: null,
-        country: null,
+        country: job.source_country,
       })),
       pagination: {
         page,
@@ -117,6 +393,12 @@ export async function GET(request: NextRequest) {
         total,
         totalPages: getTotalPages(total, pageSize),
       },
+      ...(countryFilter && {
+        country: countryFilter,
+        countryResults,
+        liveJobs: liveTotal,
+        dbJobs: dbTotal,
+      }),
     });
   } catch (error) {
     console.error("Unable to fetch jobs:", error);
@@ -195,8 +477,8 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
 
     if (
       !membership ||
-      !jobCreationRoles.includes(
-        membership.role as (typeof jobCreationRoles)[number],
+      !JOB_CREATION_ROLES.includes(
+        membership.role as (typeof JOB_CREATION_ROLES)[number],
       )
     ) {
       return NextResponse.json(
