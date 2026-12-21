@@ -38,7 +38,8 @@ function mapEmploymentType(type?: string): ProviderJob["employmentType"] {
     internship: "internship",
     freelance: "freelance",
   };
-  return map[type?.toLowerCase()] || "full_time";
+  const key = type?.toLowerCase();
+  return map[key ?? "full-time"];
 }
 
 function mapWorkplaceType(type?: string): ProviderJob["workplaceType"] {
@@ -47,7 +48,8 @@ function mapWorkplaceType(type?: string): ProviderJob["workplaceType"] {
     remote: "remote",
     hybrid: "hybrid",
   };
-  return map[type?.toLowerCase()] || "onsite";
+  const key = type?.toLowerCase();
+  return map[key ?? "onsite"];
 }
 
 function mapExperienceLevel(level?: string): ProviderJob["experienceLevel"] {
