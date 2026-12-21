@@ -110,6 +110,49 @@ export default async function AdminPage() {
           Only staff members with verified roles can view and manage platform data.
         </p>
       </section>
+
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-bold text-[#0B1B3D]">WhatJobs FeedAPI</h2>
+          {whatjobsProvider.length > 0 ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+              Active
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+              Not configured
+            </span>
+          )}
+        </div>
+        <p className="text-sm leading-6 text-[#64748B] mb-4">
+          Jobs are synced from the WhatJobs FeedAPI and appear in public job
+          listings. Applications redirect to WhatJobs with tracking parameters.
+        </p>
+        <div className="flex gap-3">
+          {whatjobsProvider.length > 0 ? (
+            <>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                Last synced
+              </p>
+              <p className="text-sm text-[#0B1B3D]">
+                {whatjobsProvider[0].lastSyncedAt
+                  ? new Date(whatjobsProvider[0].lastSyncedAt).toLocaleDateString()
+                  : "Never"}
+              </p>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#64748B] ml-4">
+                Sync frequency
+              </p>
+              <p className="text-sm text-[#0B1B3D]">
+                Every {whatjobsProvider[0].syncFrequencyHours} hours
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-[#64748B]">
+              Set WHATJOBS_PUBLISHER_ID in environment variables to enable.
+            </p>
+          )}
+        </div>
+      </section>
     </div>
   );
 }
