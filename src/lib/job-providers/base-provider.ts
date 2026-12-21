@@ -44,6 +44,16 @@ export abstract class BaseJobProvider implements JobProvider {
     return `${base || "job"}-${randomUUID().slice(0, 8)}`;
   }
 
+  /**
+   * Returns the database UUID for this provider. Subclasses can override
+   * to look up the UUID by slug from the jobProviders table. Defaults to
+   * this.id (the slug string), which works only if the provider row's id
+   * happens to equal the slug.
+   */
+  protected async getProviderDbId(): Promise<string | null> {
+    return this.id;
+  }
+
   protected async resolveLocationIds(mapped: MappedJobData): Promise<MappedJobData> {
     const db = getDb();
     
@@ -114,6 +124,10 @@ export abstract class BaseJobProvider implements JobProvider {
 
     try {
       const db = getDb();
+      const providerDbId = await this.getProviderDbId();
+      if (!providerDbId) {
+        throw new Error(`Provider ${this.slug} has no database ID`);
+      }
       const providerJobs = await this.fetchJobs(params);
       result.jobsProcessed = providerJobs.length;
 
@@ -131,7 +145,7 @@ export abstract class BaseJobProvider implements JobProvider {
             .from(jobProviderMappings)
             .where(
               and(
-                eq(jobProviderMappings.providerId, this.id),
+                eq(jobProviderMappings.providerId, providerDbId),
                 eq(jobProviderMappings.externalJobId, providerJob.externalId)
               )
             )
@@ -194,7 +208,7 @@ export abstract class BaseJobProvider implements JobProvider {
                 ...jobData,
                 companyId: systemCompanyId,
                 createdBy: systemAccount.id,
-                providerId: this.id,
+                providerId: providerDbId,
                 externalJobId: providerJob.externalId,
                 status: "published",
                 publishedAt: new Date(),
@@ -202,7 +216,7 @@ export abstract class BaseJobProvider implements JobProvider {
               .returning({ id: jobs.id });
 
             await db.insert(jobProviderMappings).values({
-              providerId: this.id,
+              providerId: providerDbId,
               externalJobId: providerJob.externalId,
               externalJobUrl: providerJob.externalUrl,
               applicationUrl: providerJob.applicationUrl,
@@ -223,7 +237,7 @@ export abstract class BaseJobProvider implements JobProvider {
       await db
         .update(jobProviders)
         .set({ lastSyncedAt: new Date(), updatedAt: new Date() })
-        .where(eq(jobProviders.id, this.id));
+        .where(eq(jobProviders.id, providerDbId));
 
       result.success = result.errors.length === 0;
     } catch (error) {
