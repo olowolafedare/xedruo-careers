@@ -1,7 +1,16 @@
 import type { ProviderJob } from "@/src/lib/job-providers/types";
 import type { WhatJobsJob } from "./types";
 
-export function normalizeWhatJobsJob(job: WhatJobsJob): ProviderJob {
+export interface NormalizedWhatJobsJob extends ProviderJob {
+  sourceCountry: string;
+  sourcePublisherId: string;
+}
+
+export function normalizeWhatJobsJob(
+  job: WhatJobsJob,
+  countryCode: string,
+  publisherId: string,
+): NormalizedWhatJobsJob {
   return {
     externalId: job.id,
     title: job.title,
@@ -10,7 +19,7 @@ export function normalizeWhatJobsJob(job: WhatJobsJob): ProviderJob {
     location: job.location || job.city || "",
     city: job.city,
     state: job.state,
-    country: job.country || "CA",
+    country: job.country || countryCode,
     employmentType: mapEmploymentType(job.job_type),
     workplaceType: mapWorkplaceType(job.workplace_type),
     salaryMin: job.salary_min,
@@ -23,7 +32,14 @@ export function normalizeWhatJobsJob(job: WhatJobsJob): ProviderJob {
     expiresAt: job.expires_at ? new Date(job.expires_at) : undefined,
     industries: job.categories,
     skills: job.skills,
-    rawData: job.raw ?? {},
+    rawData: {
+      ...(job.raw ?? {}),
+      sourceCountry: countryCode.toUpperCase(),
+      sourcePublisherId: publisherId,
+      sourceProvider: "whatjobs",
+    },
+    sourceCountry: countryCode.toUpperCase(),
+    sourcePublisherId: publisherId,
   };
 }
 
