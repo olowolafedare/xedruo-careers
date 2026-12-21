@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BriefcaseBusiness, Bookmark, CalendarDays, ClipboardCheck, MapPin, UserRound, FileText } from "lucide-react";
-import { and, count, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, isNull, or, sql } from "drizzle-orm";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
 import { applications, candidateDocuments, candidateProfiles, companies, interviews, jobs, savedJobs } from "@/src/lib/db/schema";
@@ -29,11 +29,11 @@ export default async function CandidateDashboardPage() {
   ]);
   const profile = profileRows[0];
     const locationConditions = [profile?.state, profile?.country].filter((value): value is string => Boolean(value?.trim())).map((value) => ilike(jobs.location, `%${value.replace(/[\\%_]/g, "\\$&")}%`));
-    const recommendationConditions = [eq(jobs.status, "published"), jobs.expiresAt ? gt(jobs.expiresAt, now) : sql`true`];
+    const recommendationConditions = [eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, now))];
     if (locationConditions.length) recommendationConditions.push(or(...locationConditions)!);
     if (["remote", "hybrid", "onsite"].includes(profile?.workplacePreference ?? "")) recommendationConditions.push(eq(jobs.workplaceType, profile!.workplacePreference as "remote" | "hybrid" | "onsite"));
     let jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...recommendationConditions)).orderBy(desc(jobs.createdAt)).limit(8);
-    if (!jobsRows.length && recommendationConditions.length > 2) jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(eq(jobs.status, "published"), jobs.expiresAt ? gt(jobs.expiresAt, now) : sql`true`)).orderBy(desc(jobs.createdAt)).limit(8);
+    if (!jobsRows.length && recommendationConditions.length > 2) jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, now)))).orderBy(desc(jobs.createdAt)).limit(8);
   const values = { profile, applicationsCount: applicationRows, savedCount: savedRows, interviewsCount: interviewRows, assessmentsCount: assessmentRows, hasResume: resumeRows.length > 0, jobsRows };
 
   const stats = [

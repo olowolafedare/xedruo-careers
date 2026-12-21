@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { BriefcaseBusiness, MapPin } from "lucide-react";
 
 import { requireUser } from "@/src/lib/auth/require-user";
@@ -73,7 +73,7 @@ export default async function CandidateJobsPage({
     redirect("/recruiter/dashboard");
   }
 
-  const conditions = [eq(jobs.status, "published"), jobs.expiresAt ? gt(jobs.expiresAt, new Date()) : sql`true`];
+  const conditions = [eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, new Date()))];
   if (query) {
     conditions.push(or(
       ilike(jobs.title, `%${escapeLike(query)}%`),
