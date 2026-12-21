@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { count, eq, and } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { getDb } from "../../../lib/db";
 import {
   applications,
@@ -257,7 +257,7 @@ export default async function AdminPage() {
           {countryConfigs.some(c => !c.isConfigured) && (
             <p className="mt-3 text-xs text-[#B45309]">
               Some countries do not have a WhatJobs publisher ID configured.
-              Set the corresponding WHATJOBS_PUBLISHER_ID_<country-code> environment
+              Set the corresponding WHATJOBS_PUBLISHER_ID_&lt;country-code&gt; environment
               variable for each country you want to support.
             </p>
           )}
