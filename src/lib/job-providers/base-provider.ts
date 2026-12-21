@@ -44,12 +44,6 @@ export abstract class BaseJobProvider implements JobProvider {
     return `${base || "job"}-${randomUUID().slice(0, 8)}`;
   }
 
-  /**
-   * Returns the database UUID for this provider. Subclasses can override
-   * to look up the UUID by slug from the jobProviders table. Defaults to
-   * this.id (the slug string), which works only if the provider row's id
-   * happens to equal the slug.
-   */
   protected async getProviderDbId(): Promise<string | null> {
     return this.id;
   }
@@ -208,7 +202,7 @@ export abstract class BaseJobProvider implements JobProvider {
                 ...jobData,
                 companyId: systemCompanyId,
                 createdBy: systemAccount.id,
-                providerId: providerDbId,
+                providerId: this.id,
                 externalJobId: providerJob.externalId,
                 status: "published",
                 publishedAt: new Date(),
@@ -216,7 +210,7 @@ export abstract class BaseJobProvider implements JobProvider {
               .returning({ id: jobs.id });
 
             await db.insert(jobProviderMappings).values({
-              providerId: providerDbId,
+              providerId: this.id,
               externalJobId: providerJob.externalId,
               externalJobUrl: providerJob.externalUrl,
               applicationUrl: providerJob.applicationUrl,
@@ -237,7 +231,7 @@ export abstract class BaseJobProvider implements JobProvider {
       await db
         .update(jobProviders)
         .set({ lastSyncedAt: new Date(), updatedAt: new Date() })
-        .where(eq(jobProviders.id, providerDbId));
+        .where(eq(jobProviders.id, this.id));
 
       result.success = result.errors.length === 0;
     } catch (error) {
