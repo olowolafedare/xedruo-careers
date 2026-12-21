@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq, gt } from "drizzle-orm";
-import { ArrowLeft, BriefcaseBusiness, MapPin, Share2 } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, ExternalLink, MapPin, Share2 } from "lucide-react";
 
 import { getDb } from "@/src/lib/db";
 import { candidateProfiles, companies, jobs, applications, savedJobs, countries } from "@/src/lib/db/schema";
@@ -12,6 +12,7 @@ import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import { ExpandableText } from "./expandable-text";
 import { generateJobPostingSchema } from "@/src/lib/seo/job-posting";
 import { WhatsAppShareButton, ShareButtons } from "@/src/components/shared/share-buttons";
+import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
 
 export default async function JobDetailPage({
   params,
@@ -52,6 +53,7 @@ export default async function JobDetailPage({
     expires_at: jobs.expiresAt,
     originalJobUrl: jobs.originalJobUrl,
     applicationUrl: jobs.applicationUrl,
+    provider_id: jobs.providerId,
     remoteEligibleCountries: jobs.remoteEligibleCountries,
     company_name: companies.name,
     country_code: countries.code,
@@ -195,7 +197,24 @@ export default async function JobDetailPage({
           </div>
           {canUseCandidateActions ? (
             <div className="space-y-3 min-w-0">
-              <ApplyButton jobId={job.id} jobSlug={job.slug} applied={applied} applyOnLoad={apply === "1"} returnTo={actionReturnTo} />
+              {job.provider_id ? (
+                <>
+                  <a
+                    href={whatjobsClient.buildApplyUrl(job.applicationUrl ?? job.originalJobUrl ?? `/jobs/${job.slug}`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full rounded-xl bg-[#1746D1] px-5 py-3.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] break-words flex items-center justify-center gap-2"
+                  >
+                    Apply on WhatJobs
+                    <ExternalLink size={16} />
+                  </a>
+                  <p className="text-xs text-[#64748B] break-words">
+                    You&rsquo;ll be redirected to WhatJobs to complete your application.
+                  </p>
+                </>
+              ) : (
+                <ApplyButton jobId={job.id} jobSlug={job.slug} applied={applied} applyOnLoad={apply === "1"} returnTo={actionReturnTo} />
+              )}
               <SaveButton jobId={job.id} initiallySaved={saved} returnTo={internal ? internalDetail : "/applicant"} />
             </div>
           ) : (
