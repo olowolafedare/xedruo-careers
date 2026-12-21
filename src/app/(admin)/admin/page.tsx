@@ -33,12 +33,13 @@ export default async function AdminPage() {
       .limit(1),
   ]);
 
-  const whatjobsJobCount = whatjobsProvider.length > 0
+  const whatjobsProviderRow = whatjobsProvider[0];
+  const whatjobsJobCount = whatjobsProviderRow
     ? (
         await db
           .select({ total: count() })
           .from(jobs)
-          .where(eq(jobs.providerId, whatjobsProvider[0].id))
+          .where(eq(jobs.providerId, whatjobsProviderRow.id))
       )[0]?.total ?? 0
     : 0;
 
@@ -66,7 +67,7 @@ export default async function AdminPage() {
     {
       label: "WhatJobs jobs",
       value: whatjobsJobCount,
-      detail: whatjobsProvider.length > 0 ? "Synced from WhatJobs FeedAPI" : "Not configured",
+      detail: whatjobsProviderRow ? "Synced from WhatJobs FeedAPI" : "Not configured",
     },
   ];
 
@@ -114,7 +115,7 @@ export default async function AdminPage() {
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-bold text-[#0B1B3D]">WhatJobs FeedAPI</h2>
-          {whatjobsProvider.length > 0 ? (
+          {whatjobsProviderRow ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
               Active
             </span>
