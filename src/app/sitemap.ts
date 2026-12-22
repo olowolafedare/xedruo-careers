@@ -42,21 +42,20 @@ export default async function sitemap() {
     });
   }
 
-  // City pages
+  // City pages (joined with countries to avoid N+1)
   const cityRows = await db
-    .select({ slug: cities.slug, countryId: cities.countryId, updatedAt: cities.updatedAt })
+    .select({
+      citySlug: cities.slug,
+      countrySlug: countries.slug,
+      updatedAt: cities.updatedAt,
+    })
     .from(cities)
+    .innerJoin(countries, eq(cities.countryId, countries.id))
     .where(eq(cities.isActive, true));
 
   for (const city of cityRows) {
-    const country = await db
-      .select({ slug: countries.slug })
-      .from(countries)
-      .where(eq(countries.id, city.countryId))
-      .limit(1);
-    if (!country[0]) continue;
     urls.push({
-      url: `${SITE_URL}/jobs/${country[0].slug}/${city.slug}`,
+      url: `${SITE_URL}/jobs/${city.countrySlug}/${city.citySlug}`,
       lastModified: city.updatedAt ?? new Date(),
       changeFrequency: "weekly",
       priority: 0.75,
