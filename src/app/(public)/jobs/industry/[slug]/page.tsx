@@ -150,7 +150,7 @@ async function getIndustryJobs(
   };
 }
 
-export const metadata = async ({ params }: IndustryPageProps) => {
+export const metadata = async ({ params, searchParams }: IndustryPageProps) => {
   const { slug } = await params;
   const industryData = await getIndustryData(slug);
   
@@ -158,11 +158,17 @@ export const metadata = async ({ params }: IndustryPageProps) => {
     return { title: "Not Found" };
   }
   
+  const search = await searchParams;
+  const page = Math.max(1, parseInt(search.page || "1"));
+  const canonicalUrl = page > 1
+    ? `https://hireuo.xedruo.com/jobs/industry/${slug}?page=${page}`
+    : `https://hireuo.xedruo.com/jobs/industry/${slug}`;
+  
   return {
     title: `${industryData.industry.name} Jobs | Hireuo`,
     description: `Find ${industryData.totalJobs} ${industryData.industry.name.toLowerCase()} job opportunities. Browse by role, location, or job type.`,
     alternates: {
-      canonical: `https://hireuo.xedruo.com/jobs/industry/${slug}`,
+      canonical: canonicalUrl,
     },
     openGraph: {
       title: `${industryData.industry.name} Jobs | Hireuo`,
