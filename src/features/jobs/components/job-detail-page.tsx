@@ -7,6 +7,7 @@ import { getDb } from "@/src/lib/db";
 import {
   candidateProfiles,
   companies,
+  hireuoJobCompatibility,
   jobs,
   jobProviderMappings,
   applications,
@@ -17,6 +18,7 @@ import { getCurrentSession } from "@/src/lib/auth/session-store";
 import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
+import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
 import { ExpandableText } from "./expandable-text";
 import { generateJobPostingSchema } from "@/src/lib/seo/job-posting";
 import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
@@ -100,6 +102,22 @@ export default async function JobDetailPage({
     : [];
   const canUseCandidateActions = !internal || candidateProfile?.onboardingCompleted;
 
+  let compatibilityScore: number | null = null;
+  if (internal && current?.account) {
+    const [compat] = await db
+      .select({ overallScore: hireuoJobCompatibility.overallScore })
+      .from(hireuoJobCompatibility)
+      .where(
+        and(
+          eq(hireuoJobCompatibility.accountId, current.account.id),
+          eq(hireuoJobCompatibility.jobId, job.id),
+          gt(hireuoJobCompatibility.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+    compatibilityScore = compat?.overallScore ?? null;
+  }
+
 
   const countryCode = job.country_code || "NG";
 
@@ -182,7 +200,12 @@ export default async function JobDetailPage({
                 )}
                 <div className="min-w-0 flex-1">
                   <h1 className="text-2xl font-bold tracking-tight text-[#0B1B3D] sm:text-3xl break-words">{job.title}</h1>
-                  <p className="mt-1.5 font-medium text-[#64748B] break-words">{job.company_name || "Company not disclosed"}</p>
+                  <p className="mt-1.5 flex items-center gap-2 font-medium text-[#64748B] break-words">
+                    {job.company_name || "Company not disclosed"}
+                    {internal && current?.account && (
+                      <CompatibilityBadge score={compatibilityScore} showLabel={compatibilityScore !== null} />
+                    )}
+                  </p>
                   <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#64748B]">
                     <span className="inline-flex items-center gap-1.5 break-words">
                       <MapPin size={15} className="shrink-0" />
