@@ -13,8 +13,8 @@ import {
   jobs,
 } from "../db/schema";
 import {
-  buildCandidateProfileFromCv as buildCandidateProfileFromCvPure,
-  buildJobInput as buildJobInputPure,
+  buildCandidateProfileFromCv,
+  buildJobInput,
   type CandidateProfileInput,
   type JobInput,
 } from "./job-matching-pure";
@@ -439,82 +439,6 @@ export async function refreshAccountCompatibility(input: {
  * Build a candidate profile input for matching from CV extraction data and
  * profile sections, preferring non-null values from sections.
  */
-export function buildCandidateProfileFromCv(input: {
-  cvExtraction: Record<string, unknown>;
-  profile?: {
-    fullName?: string | null;
-    headline?: string | null;
-    summary?: string | null;
-    yearsExperience?: number | null;
-    workplacePreference?: string | null;
-  } | null;
-  skills?: Array<{ name: string | null; category: string | null; proficiency: string | null }> | null;
-  workExperience?: Array<{ title: string | null; company: string | null; responsibilities: string | null }> | null;
-  education?: Array<{ degree: string | null; institution: string | null; fieldOfStudy: string | null }> | null;
-  certifications?: Array<{ name: string | null }> | null;
-}) {
-  const cv = input.cvExtraction;
-  const asStr = (v: unknown): string | null =>
-    typeof v === "string" ? v.trim() || null : null;
-  const asNum = (v: unknown): number | null =>
-    typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : null;
-
-  return {
-    fullName: input.profile?.fullName ?? asStr(cv.fullName) ?? null,
-    headline: input.profile?.headline ?? asStr(cv.headline) ?? null,
-    summary: input.profile?.summary ?? asStr(cv.summary) ?? null,
-    yearsExperience: input.profile?.yearsExperience ?? asNum(cv.yearsExperience) ?? null,
-    skills: input.skills ?? (Array.isArray(cv.skills) ? cv.skills.map((s: Record<string, unknown>) => ({
-      name: asStr(s.name) ?? null,
-      category: asStr(s.category) ?? null,
-      proficiency: asStr(s.proficiency) ?? null,
-    })) : []),
-    workExperience: input.workExperience ?? (Array.isArray(cv.workExperience) ? cv.workExperience.map((w: Record<string, unknown>) => ({
-      title: asStr(w.title) ?? null,
-      company: asStr(w.company) ?? null,
-      responsibilities: asStr(w.responsibilities) ?? null,
-    })) : []),
-    education: input.education ?? (Array.isArray(cv.education) ? cv.education.map((e: Record<string, unknown>) => ({
-      degree: asStr(e.degree) ?? null,
-      institution: asStr(e.institution) ?? null,
-      fieldOfStudy: asStr(e.fieldOfStudy) ?? null,
-    })) : []),
-    certifications: input.certifications ?? (Array.isArray(cv.certifications) ? cv.certifications.map((c: Record<string, unknown>) => ({
-      name: asStr(c.name) ?? null,
-    })) : []),
-  };
-}
-
-/**
- * Build a job input for matching from a jobs table row.
- */
-export function buildJobInput(job: {
-  id: string;
-  title: string;
-  description: string | null;
-  requirements: string | null;
-  employmentType: string | null;
-  workplaceType: string | null;
-  location: string | null;
-  salaryMin: number | null;
-  salaryMax: number | null;
-  salaryCurrency: string | null;
-  experienceLevel: string | null;
-}) {
-  return {
-    id: job.id,
-    title: job.title,
-    description: job.description,
-    requirements: job.requirements,
-    employmentType: job.employmentType,
-    workplaceType: job.workplaceType,
-    location: job.location,
-    salaryMin: job.salaryMin,
-    salaryMax: job.salaryMax,
-    salaryCurrency: job.salaryCurrency,
-    experienceLevel: job.experienceLevel,
-  };
-}
 
 /**
  * Load a candidate's profile and related sections from the DB, shaped for
