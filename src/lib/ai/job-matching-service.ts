@@ -63,55 +63,51 @@ function isExpired(expiresAt: Date | null): boolean {
 }
 
 function toStoredCompatibility(row: {
-  account_id: string;
-  job_id: string;
-  overall_score: number;
+  accountId: string;
+  jobId: string;
+  overallScore: number;
   confidence: number | null;
-  matched_skills: unknown;
-  missing_skills: unknown;
-  score_breakdown: unknown;
+  matchedSkills: unknown;
+  missingSkills: unknown;
+  scoreBreakdown: unknown;
   explanation: string | null;
-  schema_version: string;
+  schemaVersion: string;
   provider: string | null;
   model: string | null;
-  computed_at: Date;
-  expires_at: Date;
+  computedAt: Date;
+  expiresAt: Date;
 }): StoredCompatibility {
+  const breakdown = row.scoreBreakdown as
+    | { skills?: unknown; experience?: unknown; education?: unknown; location?: unknown; salary?: unknown }
+    | null
+    | undefined;
+  const asNum = (v: unknown): number | null =>
+    typeof v === "number" ? v : null;
   return {
-    accountId: row.account_id,
-    jobId: row.job_id,
-    overallScore: row.overall_score,
+    accountId: row.accountId,
+    jobId: row.jobId,
+    overallScore: row.overallScore,
     confidence: row.confidence ?? null,
     explanation: row.explanation ?? null,
-    matchedSkills: Array.isArray(row.matched_skills)
-      ? (row.matched_skills as unknown[]).filter((s): s is string => typeof s === "string")
+    matchedSkills: Array.isArray(row.matchedSkills)
+      ? (row.matchedSkills as unknown[]).filter((s): s is string => typeof s === "string")
       : [],
-    missingSkills: Array.isArray(row.missing_skills)
-      ? (row.missing_skills as unknown[]).filter((s): s is string => typeof s === "string")
+    missingSkills: Array.isArray(row.missingSkills)
+      ? (row.missingSkills as unknown[]).filter((s): s is string => typeof s === "string")
       : [],
     scoreBreakdown: {
-      skills: typeof (row.score_breakdown as Record<string, unknown> | null)?.skills === "number"
-        ? (row.score_breakdown as Record<string, unknown>).skills
-        : null,
-      experience: typeof (row.score_breakdown as Record<string, unknown> | null)?.experience === "number"
-        ? (row.score_breakdown as Record<string, unknown>).experience
-        : null,
-      education: typeof (row.score_breakdown as Record<string, unknown> | null)?.education === "number"
-        ? (row.score_breakdown as Record<string, unknown>).education
-        : null,
-      location: typeof (row.score_breakdown as Record<string, unknown> | null)?.location === "number"
-        ? (row.score_breakdown as Record<string, unknown>).location
-        : null,
-      salary: typeof (row.score_breakdown as Record<string, unknown> | null)?.salary === "number"
-        ? (row.score_breakdown as Record<string, unknown>).salary
-        : null,
+      skills: breakdown ? asNum(breakdown.skills) : null,
+      experience: breakdown ? asNum(breakdown.experience) : null,
+      education: breakdown ? asNum(breakdown.education) : null,
+      location: breakdown ? asNum(breakdown.location) : null,
+      salary: breakdown ? asNum(breakdown.salary) : null,
     },
-    schemaVersion: row.schema_version,
+    schemaVersion: row.schemaVersion,
     provider: row.provider,
     model: row.model,
-    computedAt: row.computed_at,
-    expiresAt: row.expires_at,
-    isStale: isExpired(row.expires_at),
+    computedAt: row.computedAt,
+    expiresAt: row.expiresAt,
+    isStale: isExpired(row.expiresAt),
   };
 }
 
@@ -197,7 +193,7 @@ export async function invalidateCompatibility(input: {
   jobId?: string;
 }): Promise<number> {
   const db = getDb();
-  const conditions: Array<unknown> = [];
+  const conditions: Array<ReturnType<typeof eq>> = [];
   if (input.accountId) conditions.push(eq(hireuoJobCompatibility.accountId, input.accountId));
   if (input.jobId) conditions.push(eq(hireuoJobCompatibility.jobId, input.jobId));
   if (!conditions.length) return 0;
@@ -275,7 +271,7 @@ export async function computeCompatibility(input: {
     score: upstream.score,
     schemaVersion: upstream.schemaVersion ?? JOB_MATCHING_SCHEMA_VERSION,
     provider: upstream.provider,
-    model: upstream.model,
+    model: upstream.model ?? null,
   });
 
   return {
@@ -284,7 +280,7 @@ export async function computeCompatibility(input: {
     score: upstream.score,
     fromCache: false,
     provider: upstream.provider,
-    model: upstream.model,
+    model: upstream.model ?? null,
   };
 }
 
