@@ -19,16 +19,10 @@ require.extensions[".ts"] = (module, filename) => {
 const {
   buildCandidateProfileFromCv,
   buildJobInput,
-} = require("../src/lib/ai/job-matching-service.ts");
+  scoreColor,
+} = require("../src/lib/ai/job-matching-pure.ts");
 
-// CompatibilityBadge score color logic (replicated for testing)
-function scoreColor(score) {
-  if (score === null) return "text-[#64748B] border-[#E2E8F0] bg-[#F8FAFF]";
-  if (score >= 80) return "text-emerald-700 border-emerald-100 bg-emerald-50";
-  if (score >= 60) return "text-[#1746D1] border-blue-100 bg-blue-50";
-  if (score >= 40) return "text-amber-700 border-amber-100 bg-amber-50";
-  return "text-rose-700 border-rose-100 bg-rose-50";
-}
+// CompatibilityBadge score color logic is imported from job-matching-pure
 
 test("buildCandidateProfileFromCv maps CV extraction fields", () => {
   const cv = {
@@ -206,4 +200,22 @@ test("buildCandidateProfileFromCv workExperience maps title/company/responsibili
   assert.equal(profile.workExperience[0].company, "TechCo");
   assert.equal(profile.workExperience[0].responsibilities, "Led team");
   assert.equal(profile.workExperience[1].responsibilities, null);
+});
+
+test("buildCandidateProfileFromCv education and certifications map correctly", () => {
+  const cv = {
+    education: [
+      { degree: "BSc", institution: "Uni", fieldOfStudy: "CS" },
+      { degree: "MSc", institution: "Tech", fieldOfStudy: "AI" },
+    ],
+    certifications: [{ name: "AWS SA" }, { name: "Azure" }],
+  };
+  const profile = buildCandidateProfileFromCv({ cvExtraction: cv });
+  assert.equal(profile.education.length, 2);
+  assert.equal(profile.education[0].degree, "BSc");
+  assert.equal(profile.education[0].institution, "Uni");
+  assert.equal(profile.education[0].fieldOfStudy, "CS");
+  assert.equal(profile.certifications.length, 2);
+  assert.equal(profile.certifications[0].name, "AWS SA");
+  assert.equal(profile.certifications[1].name, "Azure");
 });
