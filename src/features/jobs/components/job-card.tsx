@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
 
 export interface JobCardProps {
   id: string;
@@ -18,6 +19,7 @@ export interface JobCardProps {
   createdAt: Date | string;
   sourceCountry?: string | null;
   providerId?: string | null;
+  compatibilityScore?: number | null;
   onApply?: () => void;
   applied?: boolean;
   applicationStatus?: string | null;

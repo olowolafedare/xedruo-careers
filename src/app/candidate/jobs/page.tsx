@@ -9,6 +9,7 @@ import {
   candidateProfiles,
   companies,
   companyMemberships,
+  hireuoJobCompatibility,
   jobCategories,
   jobCategoryAssignments,
   jobs,
@@ -17,6 +18,7 @@ import {
 } from "@/src/lib/db/schema";
 import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
+import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
 
 export const metadata = { title: "All Jobs | Xedruo Career" };
 export const instant = false;
@@ -104,6 +106,21 @@ export default async function CandidateJobsPage({
     .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).leftJoin(jobProviderMappings, and(eq(jobProviderMappings.providerId, jobs.providerId), eq(jobProviderMappings.externalJobId, jobs.externalJobId))).where(and(...conditions)).orderBy(orderBy, desc(jobs.createdAt)).limit(PAGE_SIZE).offset((currentPage - 1) * PAGE_SIZE);
 
   const resultIds = results.map((job) => job.id);
+  let compatibilityByJob: Map<string, { overallScore: number | null }> = new Map();
+  if (resultIds.length && candidateProfile[0]?.onboardingCompleted) {
+    const compatibilityRows = await db
+      .select({ jobId: hireuoJobCompatibility.jobId, overallScore: hireuoJobCompatibility.overallScore })
+      .from(hireuoJobCompatibility)
+      .where(
+        and(
+          eq(hireuoJobCompatibility.accountId, account.id),
+          inArray(hireuoJobCompatibility.jobId, resultIds),
+          gt(hireuoJobCompatibility.expiresAt, new Date()),
+        ),
+      );
+    compatibilityByJob = new Map(compatibilityRows.map((row) => [row.jobId, { overallScore: row.overallScore }]));
+  }
+
   let savedJobsForPage: { jobId: string }[] = [];
   let applicationsForPage: { jobId: string; status: string }[] = [];
   if (resultIds.length && candidateProfile[0]?.onboardingCompleted) {
@@ -188,7 +205,12 @@ export default async function CandidateJobsPage({
                       </span>
                       <div className="min-w-0">
                         <h2 className="text-lg font-bold text-[#0B1B3D] hover:text-[#1746D1]">{job.title}</h2>
-                        <p className="mt-1 text-sm font-medium text-[#64748B]">{job.companyName}</p>
+                        <div className="mt-1 flex items-center gap-2">
+                          <p className="text-sm font-medium text-[#64748B]">{job.companyName}</p>
+                          {candidateProfile[0]?.onboardingCompleted && (
+                            <CompatibilityBadge score={compatibilityByJob.get(job.id)?.overallScore ?? null} />
+                          )}
+                        </div>
                       </div>
                     </div>
                     <p className="mt-4 line-clamp-2 text-sm leading-6 text-[#475569]">{job.description}</p>

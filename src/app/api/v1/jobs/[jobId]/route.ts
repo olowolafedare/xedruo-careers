@@ -13,6 +13,7 @@ import {
   publicationDates,
   toDraftValues,
 } from "@/src/features/jobs/schemas/job-schema";
+import { invalidateCompatibility } from "@/src/lib/ai/job-matching-service";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -107,6 +108,8 @@ export const PUT = withCentralAuthErrors(async function PUT(
         { status: 409 },
       );
     }
+
+    await invalidateCompatibility({ jobId }).catch(() => undefined);
 
     return NextResponse.json({ job });
   } catch (error) {

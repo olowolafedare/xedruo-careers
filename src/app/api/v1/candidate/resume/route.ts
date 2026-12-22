@@ -15,6 +15,7 @@ import {
   createPrivateFileUrl,
   deletePrivateFile,
 } from "../../../../../lib/storage/r2";
+import { invalidateCompatibility } from "../../../../../lib/ai/job-matching-service";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
@@ -256,6 +257,8 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
         sizeBytes: candidateDocuments.sizeBytes,
         createdAt: candidateDocuments.createdAt,
       });
+
+    await invalidateCompatibility({ accountId: auth.account.id }).catch(() => undefined);
 
     return NextResponse.json(
       {
