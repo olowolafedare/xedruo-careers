@@ -117,7 +117,7 @@ async function getRemoteJobs(
   };
 }
 
-export const metadata = async ({ params }: RemoteCountryPageProps) => {
+export const metadata = async ({ params, searchParams }: RemoteCountryPageProps) => {
   const { country } = await params;
   const remoteData = await getRemoteCountryData(country);
   
@@ -125,11 +125,17 @@ export const metadata = async ({ params }: RemoteCountryPageProps) => {
     return { title: "Not Found" };
   }
   
+  const search = await searchParams;
+  const page = Math.max(1, parseInt(search.page || "1"));
+  const canonicalUrl = page > 1
+    ? `https://hireuo.xedruo.com/jobs/remote/${country}?page=${page}`
+    : `https://hireuo.xedruo.com/jobs/remote/${country}`;
+  
   return {
     title: `Remote Jobs in ${remoteData.country.name} | Hireuo`,
     description: `Find ${remoteData.totalJobs} remote job opportunities for ${remoteData.country.name}. Work from anywhere in ${remoteData.country.name}.`,
     alternates: {
-      canonical: `https://hireuo.xedruo.com/jobs/remote/${country}`,
+      canonical: canonicalUrl,
     },
     openGraph: {
       title: `Remote Jobs in ${remoteData.country.name} | Hireuo`,
