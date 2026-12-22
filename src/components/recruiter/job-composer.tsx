@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { MessageSquare, Sparkles } from "lucide-react";
 
 const fieldClass =
   "mt-2 w-full rounded-xl border border-blue-100 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1746D1] focus:ring-4 focus:ring-blue-50";
@@ -197,6 +197,42 @@ function JobComposerForm({
     }
   }
 
+  function shareOnWhatsApp() {
+    const form = formRef.current;
+    if (!form) return;
+    const fields = readForm(form);
+    const title = fields.title?.trim();
+    if (!title) {
+      setError("Add a job title before sharing the role.");
+      return;
+    }
+    const employmentLabels: Record<string, string> = {
+      full_time: "Full-time",
+      part_time: "Part-time",
+      contract: "Contract",
+      internship: "Internship",
+      temporary: "Temporary",
+      freelance: "Freelance",
+    };
+    const workplaceLabels: Record<string, string> = { onsite: "Onsite", remote: "Remote", hybrid: "Hybrid" };
+    const details = [
+      fields.city?.trim() ? `Location: ${fields.city.trim()}` : "",
+      fields.employment_type ? `Type: ${employmentLabels[fields.employment_type] ?? fields.employment_type}` : "",
+      fields.workplace_type ? `Work setup: ${workplaceLabels[fields.workplace_type] ?? fields.workplace_type}` : "",
+      (() => {
+        const min = fields.salary_min?.trim();
+        const max = fields.salary_max?.trim();
+        const currency = fields.salary_currency?.trim();
+        if (!min && !max) return "";
+        const range = `${min || "?"}${max ? ` - ${max}` : ""}${currency ? ` ${currency}` : ""}`;
+        return `Salary: ${range}`;
+      })(),
+      fields.openings ? `Openings: ${fields.openings}` : "",
+      fields.application_deadline ? `Deadline: ${fields.application_deadline}` : "",
+    ].filter(Boolean);
+    window.open(`https://wa.me/?text=${encodeURIComponent([title, ...details].join("\n"))}`, "_blank", "noopener,noreferrer");
+  }
+
   return (
     <form ref={formRef} id="job-composer" onSubmit={submit} className="space-y-6 rounded-2xl border border-blue-100 bg-white p-6 shadow-sm sm:p-8">
       <div className="grid gap-5 sm:grid-cols-2">
@@ -276,6 +312,9 @@ function JobComposerForm({
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
         <Link href="/recruiter/jobs" className="rounded-xl px-4 py-3 text-center text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link>
+        <button type="button" onClick={shareOnWhatsApp} disabled={saving || generating} className="inline-flex items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 px-5 py-3 text-sm font-bold text-green-700 transition hover:bg-green-100 disabled:opacity-60">
+          <MessageSquare size={16} />Share to WhatsApp
+        </button>
         <button disabled={saving || generating} className="rounded-xl bg-[#1746D1] px-5 py-3 text-sm font-bold text-white disabled:opacity-60">{saving ? "Posting…" : "Post job"}</button>
       </div>
     </form>
