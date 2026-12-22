@@ -15,9 +15,12 @@ import {
 import {
   buildCandidateProfileFromCv,
   buildJobInput,
+  scoreColor,
   type CandidateProfileInput,
   type JobInput,
 } from "./job-matching-pure";
+
+export { buildCandidateProfileFromCv, buildJobInput, scoreColor };
 import {
   AiUnavailableError,
   askXedrionMatching,
