@@ -134,6 +134,9 @@ export const metadata = async () => {
   return {
     title: `Remote Jobs Worldwide | Hireuo`,
     description: `Find ${remoteData.totalJobs} remote job opportunities worldwide. Work from anywhere across ${remoteData.countries.length} countries.`,
+    alternates: {
+      canonical: "https://hireuo.xedruo.com/jobs/remote",
+    },
     openGraph: {
       title: `Remote Jobs Worldwide | Hireuo`,
       description: `Find ${remoteData.totalJobs} remote job opportunities worldwide.`,

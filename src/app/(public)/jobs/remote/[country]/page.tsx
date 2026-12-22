@@ -128,6 +128,9 @@ export const metadata = async ({ params }: RemoteCountryPageProps) => {
   return {
     title: `Remote Jobs in ${remoteData.country.name} | Hireuo`,
     description: `Find ${remoteData.totalJobs} remote job opportunities for ${remoteData.country.name}. Work from anywhere in ${remoteData.country.name}.`,
+    alternates: {
+      canonical: `https://hireuo.xedruo.com/jobs/remote/${country}`,
+    },
     openGraph: {
       title: `Remote Jobs in ${remoteData.country.name} | Hireuo`,
       description: `Find ${remoteData.totalJobs} remote job opportunities for ${remoteData.country.name}.`,
