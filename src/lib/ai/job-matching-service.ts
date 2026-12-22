@@ -5,8 +5,12 @@ import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import {
   accounts,
+  candidateCertifications,
   candidateDocuments,
+  candidateEducationRecords,
   candidateProfiles,
+  candidateSkillRecords,
+  candidateWorkExperiences,
   hireuoJobCompatibility,
   jobs,
 } from "../db/schema";
@@ -505,5 +509,67 @@ export function buildJobInput(job: {
     salaryMax: job.salaryMax,
     salaryCurrency: job.salaryCurrency,
     experienceLevel: job.experienceLevel,
+  };
+}
+
+/**
+ * Load a candidate's profile and related sections from the DB, shaped for
+ * job matching. Returns null when the account has no profile.
+ */
+export async function loadCandidateProfileForMatching(accountId: string) {
+  const db = getDb();
+  const [profile] = await db
+    .select()
+    .from(candidateProfiles)
+    .where(eq(candidateProfiles.accountId, accountId))
+    .limit(1);
+  if (!profile) return null;
+
+  const [skills, workExperiences, education, certifications] = await Promise.all([
+    db
+      .select()
+      .from(candidateSkillRecords)
+      .where(eq(candidateSkillRecords.profileId, profile.id))
+      .orderBy(candidateSkillRecords.sortOrder),
+    db
+      .select()
+      .from(candidateWorkExperiences)
+      .where(eq(candidateWorkExperiences.profileId, profile.id))
+      .orderBy(candidateWorkExperiences.sortOrder),
+    db
+      .select()
+      .from(candidateEducationRecords)
+      .where(eq(candidateEducationRecords.profileId, profile.id))
+      .orderBy(candidateEducationRecords.sortOrder),
+    db
+      .select()
+      .from(candidateCertifications)
+      .where(eq(candidateCertifications.profileId, profile.id))
+      .orderBy(candidateCertifications.sortOrder),
+  ]);
+
+  return {
+    fullName: profile.fullName ?? null,
+    headline: profile.headline ?? null,
+    summary: profile.summary ?? null,
+    yearsExperience: profile.yearsExperience ?? null,
+    skills: skills.map((s) => ({
+      name: s.name ?? null,
+      category: s.category ?? null,
+      proficiency: s.proficiency ?? null,
+    })),
+    workExperience: workExperiences.map((w) => ({
+      title: w.title ?? null,
+      company: w.company ?? null,
+      responsibilities: w.responsibilities ?? null,
+    })),
+    education: education.map((e) => ({
+      degree: e.degree ?? null,
+      institution: e.institution ?? null,
+      fieldOfStudy: e.fieldOfStudy ?? null,
+    })),
+    certifications: certifications.map((c) => ({
+      name: c.name ?? null,
+    })),
   };
 }
