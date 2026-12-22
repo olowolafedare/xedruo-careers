@@ -1,5 +1,3 @@
-import "server-only";
-
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 
 import { getDb } from "../db";
@@ -14,6 +12,12 @@ import {
   hireuoJobCompatibility,
   jobs,
 } from "../db/schema";
+import {
+  buildCandidateProfileFromCv as buildCandidateProfileFromCvPure,
+  buildJobInput as buildJobInputPure,
+  type CandidateProfileInput,
+  type JobInput,
+} from "./job-matching-pure";
 import {
   AiUnavailableError,
   askXedrionMatching,
