@@ -199,9 +199,6 @@ export default async function JobDetailPage({
                   </p>
                 </div>
               </div>
-              <div className="mt-4 flex items-center gap-2">
-                <WhatsAppShareButton jobTitle={job.title} companyName={job.company_name} jobUrl={`/jobs/${job.slug}`} />
-              </div>
               <div className="mt-8 border-t border-[#E2E8F0] pt-6 min-w-0">
             <h2 className="text-lg font-bold text-[#0B1B3D]">About the role</h2>
             <ExpandableText text={job.description} className="mt-3" />
@@ -251,10 +248,6 @@ export default async function JobDetailPage({
               Complete your candidate profile to apply
             </Link>
           )}
-          <div className="border-t border-[#E2E8F0] pt-4">
-            <p className="text-xs font-semibold text-[#64748B]">Share this job</p>
-            <ShareButtons jobTitle={job.title} companyName={job.company_name} jobUrl={`/jobs/${job.slug}`} description={job.description} />
-          </div>
           <p className="text-xs leading-5 text-[#94A3B8] break-words">Track your application from your candidate workspace</p>
         </aside>
       </div>
