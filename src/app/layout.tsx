@@ -10,8 +10,7 @@ const jakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-// Manrope is a variable font: one file covers every weight the landing
-// page uses (400 to 800) instead of one file per weight.
+
 const manrope = Manrope({
   subsets: ["latin"],
   variable: "--font-manrope",
