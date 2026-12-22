@@ -1,7 +1,7 @@
 import JobDetailPage from "@/src/features/jobs/components/job-detail-page";
 import { getDb } from "@/src/lib/db";
 import { jobs } from "@/src/lib/db/schema";
-import { and, eq, isNull, gt } from "drizzle-orm";
+import { and, eq, isNull, gt, or } from "drizzle-orm";
 
 export const instant = false;
 
