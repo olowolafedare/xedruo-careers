@@ -142,7 +142,7 @@ async function getCountryJobs(
   };
 }
 
-export const metadata = async ({ params }: CountryPageProps) => {
+export const metadata = async ({ params, searchParams }: CountryPageProps) => {
   const { country } = await params;
   const countryData = await getCountryData(country);
   
@@ -150,11 +150,17 @@ export const metadata = async ({ params }: CountryPageProps) => {
     return { title: "Not Found" };
   }
   
+  const search = await searchParams;
+  const page = Math.max(1, parseInt(search.page || "1"));
+  const canonicalUrl = page > 1
+    ? `https://hireuo.xedruo.com/jobs/${country}?page=${page}`
+    : `https://hireuo.xedruo.com/jobs/${country}`;
+  
   return {
     title: `Jobs in ${countryData.country.name} | Hireuo`,
     description: `Find ${countryData.totalJobs} job opportunities in ${countryData.country.name}. Browse by city, industry, or job type.`,
     alternates: {
-      canonical: `https://hireuo.xedruo.com/jobs/${country}`,
+      canonical: canonicalUrl,
     },
     openGraph: {
       title: `Jobs in ${countryData.country.name} | Hireuo`,
