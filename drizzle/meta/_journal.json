@@ -106,6 +106,13 @@
       "when": 1797862808859,
       "tag": "0014_add-logo-url-to-jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797947696470,
+      "tag": "0015_safe_forgotten_one",
+      "breakpoints": true
     }
   ]
 }
