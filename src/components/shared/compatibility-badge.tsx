@@ -2,6 +2,7 @@
 
 type CompatibilityBadgeProps = {
   score: number | null;
+  error?: string | null;
   className?: string;
   showLabel?: boolean;
 };
@@ -16,35 +17,67 @@ function scoreColor(score: number | null): string {
 
 export default function CompatibilityBadge({
   score,
+  error,
   className = "",
   showLabel = true,
 }: CompatibilityBadgeProps) {
   const colorClass = scoreColor(score);
-  const label = score === null ? "No match data" : `${score}% match`;
+  const label =
+    error !== null && error !== undefined
+      ? "AI unavailable"
+      : score === null
+        ? "No match data"
+        : `${score}% match`;
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-semibold ${colorClass} ${className}`}
-      title={score === null ? "Compatibility score not available" : `Job compatibility: ${score}%`}
+      title={
+        error !== null && error !== undefined
+          ? `Compatibility score unavailable: ${error}`
+          : score === null
+            ? "Compatibility score not available"
+            : `Job compatibility: ${score}%`
+      }
     >
-      {score !== null && (
+      {error !== null && error !== undefined ? (
         <span className="flex shrink-0 items-center gap-1">
-          <span className="relative">
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
-              className="absolute -inset-0.5"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 6a6 6 0 0 1 6 6" />
-            </svg>
-          </span>
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="text-current"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
         </span>
+      ) : (
+        score !== null && (
+          <span className="flex shrink-0 items-center gap-1">
+            <span className="relative">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                className="absolute -inset-0.5"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 6a6 6 0 0 1 6 6" />
+              </svg>
+            </span>
+          </span>
+        )
       )}
       {showLabel && <span>{label}</span>}
     </span>
