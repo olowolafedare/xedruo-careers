@@ -1,17 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import { getDb } from "../../../../../../lib/db";
-import {
-  candidateDocuments,
-  candidateProfiles,
-  jobs,
-} from "../../../../../../lib/db/schema";
+import { jobs } from "../../../../../../lib/db/schema";
 import { requireApiUser } from "../../../../../../lib/auth/require-api-user";
 import {
-  buildCandidateProfileFromCv,
   buildJobInput,
   computeBatchCompatibility,
+  loadCandidateProfileForMatching,
 } from "../../../../../../lib/ai/job-matching-service";
 
 export const dynamic = "force-dynamic";
@@ -60,48 +56,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No matching jobs found." }, { status: 404 });
   }
 
-  const [profile] = await db
-    .select()
-    .from(candidateProfiles)
-    .where(eq(candidateProfiles.accountId, accountId))
-    .limit(1);
-
-  const [cvDoc] = await db
-    .select()
-    .from(candidateDocuments)
-    .where(
-      and(
-        eq(candidateDocuments.accountId, accountId),
-        eq(candidateDocuments.documentType, "resume"),
-      ),
-    )
-    .orderBy(desc(candidateDocuments.createdAt))
-    .limit(1);
-
-  let cvExtraction: Record<string, unknown> | null = null;
-  if (cvDoc && cvDoc.aiStatus === "completed" && cvDoc.extractedData) {
-    cvExtraction =
-      typeof cvDoc.extractedData === "object" && cvDoc.extractedData !== null
-        ? (cvDoc.extractedData as Record<string, unknown>)
-        : null;
-  }
-
-  const candidateProfile = buildCandidateProfileFromCv({
-    cvExtraction: cvExtraction ?? {},
-    profile: profile
-      ? {
-          fullName: profile.fullName ?? null,
-          headline: profile.headline ?? null,
-          summary: profile.summary ?? null,
-          yearsExperience: profile.yearsExperience ?? null,
-        }
-      : null,
-  });
+  const candidateProfile = await loadCandidateProfileForMatching(accountId);
 
   const results = await computeBatchCompatibility({
     accountId,
     jobs: jobRows.map(buildJobInput),
-    candidateProfile,
+    candidateProfile: candidateProfile ?? {
+      fullName: null,
+      headline: null,
+      summary: null,
+      yearsExperience: null,
+      skills: [],
+      workExperience: [],
+      education: [],
+      certifications: [],
+    },
     forceRefresh: b.forceRefresh === true,
   });
 
