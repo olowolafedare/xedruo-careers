@@ -19,7 +19,6 @@ import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import { ExpandableText } from "./expandable-text";
 import { generateJobPostingSchema } from "@/src/lib/seo/job-posting";
-import { WhatsAppShareButton, ShareButtons } from "@/src/components/shared/share-buttons";
 import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
 
 export default async function JobDetailPage({
