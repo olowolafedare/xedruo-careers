@@ -59,6 +59,7 @@ export default function JobCard(props: JobCardProps) {
     createdAt,
     sourceCountry,
     providerId,
+    compatibilityScore,
     applied = false,
     applicationStatus,
     saved,
