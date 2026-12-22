@@ -26,6 +26,7 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://hireuo.xedruo.com"),
   title: { default: "Xedruo Career", template: "%s | Xedruo Career" },
   description:
     "Discover career opportunities, build your candidate profile, and manage hiring from one workspace",
