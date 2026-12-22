@@ -42,7 +42,12 @@ export default async function CandidateDashboardPage() {
           <p className="mt-2 text-sm text-[#64748B]">Your job recommendations and application progress.</p>
         </div>
       </div>
-      <Link href="/candidate/jobs" className="inline-flex items-center justify-center gap-2 self-start rounded-xl bg-[#1746D1] px-5 py-3 text-sm font-bold text-white hover:bg-[#1237a8]">Explore jobs <ArrowRight size={16}/></Link>
+      <Link
+          href="/recruiter-onboarding"
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#1746D1] px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-slate-50"
+        >
+          Post job <ArrowRight size={16} />
+        </Link>
     </header>
 
     {!values.profile?.onboardingCompleted && <section className="flex flex-col justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-5 sm:flex-row sm:items-center">
