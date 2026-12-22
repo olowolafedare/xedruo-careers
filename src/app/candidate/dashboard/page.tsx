@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, BriefcaseBusiness, Bookmark, CalendarDays, ClipboardCheck, MapPin, UserRound, FileText } from "lucide-react";
-import { and, count, desc, eq, gt, ilike, isNull, or, sql } from "drizzle-orm";
+import { ArrowRight, MapPin, UserRound, FileText } from "lucide-react";
+import { and, desc, eq, gt, ilike, isNull, or, sql } from "drizzle-orm";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
-import { applications, candidateDocuments, candidateProfiles, companies, interviews, jobs, savedJobs } from "@/src/lib/db/schema";
+import { candidateDocuments, candidateProfiles, companies, jobs } from "@/src/lib/db/schema";
 import { Avatar } from "@/src/components/shared/avatar";
 
 export const instant = false;
@@ -13,7 +13,7 @@ export default async function CandidateDashboardPage() {
   const db = getDb();
   const now = new Date();
 
-  const [profileRows, applicationRows, savedRows, interviewRows, assessmentRows, resumeRows] = await Promise.all([
+  const [profileRows, resumeRows] = await Promise.all([
     db.select({
       onboardingCompleted: candidateProfiles.onboardingCompleted,
       state: candidateProfiles.state,
@@ -21,10 +21,6 @@ export default async function CandidateDashboardPage() {
       workplacePreference: candidateProfiles.workplacePreference,
       fullName: candidateProfiles.fullName,
     }).from(candidateProfiles).where(eq(candidateProfiles.accountId, account.id)).limit(1),
-    db.select({ total: count() }).from(applications).where(eq(applications.candidateAccountId, account.id)),
-    db.select({ total: count() }).from(savedJobs).where(eq(savedJobs.accountId, account.id)),
-    db.select({ total: count() }).from(interviews).innerJoin(applications, eq(interviews.applicationId, applications.id)).where(and(eq(applications.candidateAccountId, account.id), eq(interviews.status, "scheduled"), gt(interviews.startsAt, now))),
-    db.select({ total: count() }).from(applications).where(and(eq(applications.candidateAccountId, account.id), eq(applications.status, "assessment"))),
     db.select({ id: candidateDocuments.id }).from(candidateDocuments).where(and(eq(candidateDocuments.accountId, account.id), eq(candidateDocuments.documentType, "resume"))).limit(1),
   ]);
   const profile = profileRows[0];
@@ -34,14 +30,7 @@ export default async function CandidateDashboardPage() {
     if (["remote", "hybrid", "onsite"].includes(profile?.workplacePreference ?? "")) recommendationConditions.push(eq(jobs.workplaceType, profile!.workplacePreference as "remote" | "hybrid" | "onsite"));
     let jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...recommendationConditions)).orderBy(desc(jobs.createdAt)).limit(8);
     if (!jobsRows.length && recommendationConditions.length > 2) jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, now)))).orderBy(desc(jobs.createdAt)).limit(8);
-  const values = { profile, applicationsCount: applicationRows, savedCount: savedRows, interviewsCount: interviewRows, assessmentsCount: assessmentRows, hasResume: resumeRows.length > 0, jobsRows };
-
-  const stats = [
-    { label: "Applications", value: values.applicationsCount[0]?.total ?? 0, href: "/candidate/applications", icon: BriefcaseBusiness },
-    { label: "Saved jobs", value: values.savedCount[0]?.total ?? 0, href: "/candidate/saved-jobs", icon: Bookmark },
-    { label: "Upcoming interviews", value: values.interviewsCount[0]?.total ?? 0, href: "/candidate/interviews", icon: CalendarDays },
-    { label: "Pending assessments", value: values.assessmentsCount[0]?.total ?? 0, href: "/candidate/assessments", icon: ClipboardCheck },
-  ];
+  const values = { profile, hasResume: resumeRows.length > 0, jobsRows };
 
   return <div className="space-y-8">
     <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -55,13 +44,6 @@ export default async function CandidateDashboardPage() {
       </div>
       <Link href="/candidate/jobs" className="inline-flex items-center justify-center gap-2 self-start rounded-xl bg-[#1746D1] px-5 py-3 text-sm font-bold text-white hover:bg-[#1237a8]">Explore jobs <ArrowRight size={16}/></Link>
     </header>
-
-    <section aria-label="Recruitment activity" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {stats.map(({label,value,href,icon:Icon})=><Link key={label} href={href} className="flex items-center gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs hover:border-blue-200">
-        <span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-[#1746D1]"><Icon size={20}/></span>
-        <span><span className="block text-xs font-semibold uppercase tracking-wider text-[#64748B]">{label}</span><span className="mt-1 block text-2xl font-black text-[#0B1B3D]">{value}</span></span>
-      </Link>)}
-    </section>
 
     {!values.profile?.onboardingCompleted && <section className="flex flex-col justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-5 sm:flex-row sm:items-center">
       <div className="flex items-start gap-3"><UserRound size={20} className="mt-0.5 text-[#1746D1]"/><div><h2 className="font-bold text-[#0B1B3D]">Complete your profile</h2><p className="mt-1 text-sm text-[#475569]">Add your details to improve job relevance and apply for roles.</p></div></div>
