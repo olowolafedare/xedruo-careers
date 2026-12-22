@@ -128,14 +128,20 @@ async function getRemoteJobs(
   };
 }
 
-export const metadata = async () => {
+export const metadata = async ({ searchParams }: RemoteIndexPageProps) => {
   const remoteData = await getRemoteIndexData();
+  
+  const search = await searchParams;
+  const page = Math.max(1, parseInt(search.page || "1"));
+  const canonicalUrl = page > 1
+    ? `https://hireuo.xedruo.com/jobs/remote?page=${page}`
+    : "https://hireuo.xedruo.com/jobs/remote";
   
   return {
     title: `Remote Jobs Worldwide | Hireuo`,
     description: `Find ${remoteData.totalJobs} remote job opportunities worldwide. Work from anywhere across ${remoteData.countries.length} countries.`,
     alternates: {
-      canonical: "https://hireuo.xedruo.com/jobs/remote",
+      canonical: canonicalUrl,
     },
     openGraph: {
       title: `Remote Jobs Worldwide | Hireuo`,
