@@ -110,7 +110,8 @@ export default async function CandidateJobsPage({
     .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).leftJoin(jobProviderMappings, and(eq(jobProviderMappings.providerId, jobs.providerId), eq(jobProviderMappings.externalJobId, jobs.externalJobId))).where(and(...conditions)).orderBy(orderBy, desc(jobs.createdAt)).limit(PAGE_SIZE).offset((currentPage - 1) * PAGE_SIZE);
 
   const resultIds = results.map((job) => job.id);
-  let compatibilityByJob: Map<string, { overallScore: number | null }> = new Map();
+  type CompatEntry = { overallScore: number | null; error?: string | null };
+  let compatibilityByJob: Map<string, CompatEntry> = new Map();
   if (resultIds.length && candidateProfile[0]?.onboardingCompleted) {
     const candidateProfileForMatch = await loadCandidateProfileForMatching(account.id);
     const batchResults = await computeBatchCompatibility({
@@ -128,7 +129,7 @@ export default async function CandidateJobsPage({
       },
     });
     compatibilityByJob = new Map(
-      batchResults.map((r) => [r.jobId, { overallScore: r.score.overallScore }]),
+      batchResults.map((r) => [r.jobId, { overallScore: r.score.overallScore, error: r.error ?? null }]),
     );
   }
 
@@ -218,7 +219,10 @@ export default async function CandidateJobsPage({
                         <div className="mt-1 flex items-center gap-2">
                           <p className="text-sm font-medium text-[#64748B]">{job.companyName}</p>
                           {candidateProfile[0]?.onboardingCompleted && (
-                            <CompatibilityBadge score={compatibilityByJob.get(job.id)?.overallScore ?? null} />
+                            <CompatibilityBadge
+                              score={compatibilityByJob.get(job.id)?.overallScore ?? null}
+                              error={compatibilityByJob.get(job.id)?.error ?? null}
+                            />
                           )}
                         </div>
                       </div>
