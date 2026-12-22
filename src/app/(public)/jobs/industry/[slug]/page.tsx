@@ -161,6 +161,9 @@ export const metadata = async ({ params }: IndustryPageProps) => {
   return {
     title: `${industryData.industry.name} Jobs | Hireuo`,
     description: `Find ${industryData.totalJobs} ${industryData.industry.name.toLowerCase()} job opportunities. Browse by role, location, or job type.`,
+    alternates: {
+      canonical: `https://hireuo.xedruo.com/jobs/industry/${slug}`,
+    },
     openGraph: {
       title: `${industryData.industry.name} Jobs | Hireuo`,
       description: `Find ${industryData.totalJobs} ${industryData.industry.name.toLowerCase()} job opportunities.`,

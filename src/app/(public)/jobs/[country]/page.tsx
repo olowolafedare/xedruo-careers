@@ -153,6 +153,9 @@ export const metadata = async ({ params }: CountryPageProps) => {
   return {
     title: `Jobs in ${countryData.country.name} | Hireuo`,
     description: `Find ${countryData.totalJobs} job opportunities in ${countryData.country.name}. Browse by city, industry, or job type.`,
+    alternates: {
+      canonical: `https://hireuo.xedruo.com/jobs/${country}`,
+    },
     openGraph: {
       title: `Jobs in ${countryData.country.name} | Hireuo`,
       description: `Find ${countryData.totalJobs} job opportunities in ${countryData.country.name}.`,
