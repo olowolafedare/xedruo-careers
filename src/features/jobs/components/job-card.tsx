@@ -20,6 +20,7 @@ export interface JobCardProps {
   sourceCountry?: string | null;
   providerId?: string | null;
   compatibilityScore?: number | null;
+  compatibilityError?: string | null;
   onApply?: () => void;
   applied?: boolean;
   applicationStatus?: string | null;
@@ -60,6 +61,7 @@ export default function JobCard(props: JobCardProps) {
     sourceCountry,
     providerId,
     compatibilityScore,
+    compatibilityError,
     applied = false,
     applicationStatus,
     saved,
@@ -101,7 +103,10 @@ export default function JobCard(props: JobCardProps) {
                   <p className="text-sm font-medium text-[#64748B]">
                     {companyName || "Company not disclosed"}
                   </p>
-                  <CompatibilityBadge score={compatibilityScore ?? null} />
+                  <CompatibilityBadge
+                    score={compatibilityScore ?? null}
+                    error={compatibilityError ?? null}
+                  />
                 </div>
               </div>
           </div>
