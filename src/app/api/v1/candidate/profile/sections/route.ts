@@ -17,6 +17,7 @@ import { requireApiUser } from "../../../../../../lib/auth/require-api-user";
 import { CentralAuthError } from "../../../../../../lib/auth/central-auth";
 import { withCentralAuthErrors } from "../../../../../../lib/auth/central-auth-response";
 import { ensureCandidateProfile } from "../../../../../../lib/ai/build-profile";
+import { invalidateCompatibility } from "../../../../../../lib/ai/job-matching-service";
 
 type Db = ReturnType<typeof getDb>;
 type Row = Record<string, unknown>;
@@ -515,6 +516,8 @@ export const POST = withCentralAuthErrors(async function POST(
       .set({ updatedAt: new Date() })
       .where(eq(candidateProfiles.id, profile.id));
 
+    await invalidateCompatibility({ accountId: auth.account.id }).catch(() => undefined);
+
     return NextResponse.json(
       { success: true, entry: inserted[0] },
       { status: 201 },
@@ -580,6 +583,8 @@ export const PATCH = withCentralAuthErrors(async function PATCH(
       .set({ updatedAt: new Date() })
       .where(eq(candidateProfiles.id, profile.id));
 
+    await invalidateCompatibility({ accountId: auth.account.id }).catch(() => undefined);
+
     return NextResponse.json({ success: true, entry: updated[0] });
   } catch (error) {
     if (error instanceof CentralAuthError) throw error;
@@ -624,6 +629,8 @@ export const DELETE = withCentralAuthErrors(async function DELETE(
       .update(candidateProfiles)
       .set({ updatedAt: new Date() })
       .where(eq(candidateProfiles.id, profile.id));
+
+    await invalidateCompatibility({ accountId: auth.account.id }).catch(() => undefined);
 
     return NextResponse.json({ success: true, deleted: true });
   } catch (error) {
