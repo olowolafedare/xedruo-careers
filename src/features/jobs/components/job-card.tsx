@@ -101,9 +101,7 @@ export default function JobCard(props: JobCardProps) {
                   <p className="text-sm font-medium text-[#64748B]">
                     {companyName || "Company not disclosed"}
                   </p>
-                  {compatibilityScore !== null && (
-                    <CompatibilityBadge score={compatibilityScore} />
-                  )}
+                  <CompatibilityBadge score={compatibilityScore ?? null} />
                 </div>
               </div>
           </div>
