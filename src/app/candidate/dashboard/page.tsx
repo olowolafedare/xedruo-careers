@@ -24,12 +24,12 @@ export default async function CandidateDashboardPage() {
     db.select({ id: candidateDocuments.id }).from(candidateDocuments).where(and(eq(candidateDocuments.accountId, account.id), eq(candidateDocuments.documentType, "resume"))).limit(1),
   ]);
   const profile = profileRows[0];
-    const locationConditions = [profile?.state, profile?.country].filter((value): value is string => Boolean(value?.trim())).map((value) => ilike(jobs.location, `%${value.replace(/[\\%_]/g, "\\$&")}%`));
-    const recommendationConditions = [eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, now))];
-    if (locationConditions.length) recommendationConditions.push(or(...locationConditions)!);
-    if (["remote", "hybrid", "onsite"].includes(profile?.workplacePreference ?? "")) recommendationConditions.push(eq(jobs.workplaceType, profile!.workplacePreference as "remote" | "hybrid" | "onsite"));
-    let jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...recommendationConditions)).orderBy(desc(jobs.createdAt)).limit(8);
-    if (!jobsRows.length && recommendationConditions.length > 2) jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, now)))).orderBy(desc(jobs.createdAt)).limit(8);
+  const locationConditions = [profile?.state, profile?.country].filter((value): value is string => Boolean(value?.trim())).map((value) => ilike(jobs.location, `%${value.replace(/[\\%_]/g, "\\$&")}%`));
+  const recommendationConditions = [eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, now))];
+  if (locationConditions.length) recommendationConditions.push(or(...locationConditions)!);
+  if (["remote", "hybrid", "onsite"].includes(profile?.workplacePreference ?? "")) recommendationConditions.push(eq(jobs.workplaceType, profile!.workplacePreference as "remote" | "hybrid" | "onsite"));
+  let jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...recommendationConditions)).orderBy(desc(jobs.createdAt)).limit(8);
+  if (!jobsRows.length && recommendationConditions.length > 2) jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, now)))).orderBy(desc(jobs.createdAt)).limit(8);
   const values = { profile, hasResume: resumeRows.length > 0, jobsRows };
 
   return <div className="space-y-8">
