@@ -9,7 +9,6 @@ import {
   candidateProfiles,
   companies,
   companyMemberships,
-  hireuoJobCompatibility,
   jobCategories,
   jobCategoryAssignments,
   jobs,
@@ -19,6 +18,11 @@ import {
 import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
+import {
+  buildJobInput,
+  computeBatchCompatibility,
+  loadCandidateProfileForMatching,
+} from "@/src/lib/ai/job-matching-service";
 
 export const metadata = { title: "All Jobs | Xedruo Career" };
 export const instant = false;
@@ -102,23 +106,30 @@ export default async function CandidateJobsPage({
   const total = totalRow?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const results = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, providerId: jobs.providerId })
+  const results = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, requirements: jobs.requirements, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, providerId: jobs.providerId })
     .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).leftJoin(jobProviderMappings, and(eq(jobProviderMappings.providerId, jobs.providerId), eq(jobProviderMappings.externalJobId, jobs.externalJobId))).where(and(...conditions)).orderBy(orderBy, desc(jobs.createdAt)).limit(PAGE_SIZE).offset((currentPage - 1) * PAGE_SIZE);
 
   const resultIds = results.map((job) => job.id);
   let compatibilityByJob: Map<string, { overallScore: number | null }> = new Map();
   if (resultIds.length && candidateProfile[0]?.onboardingCompleted) {
-    const compatibilityRows = await db
-      .select({ jobId: hireuoJobCompatibility.jobId, overallScore: hireuoJobCompatibility.overallScore })
-      .from(hireuoJobCompatibility)
-      .where(
-        and(
-          eq(hireuoJobCompatibility.accountId, account.id),
-          inArray(hireuoJobCompatibility.jobId, resultIds),
-          gt(hireuoJobCompatibility.expiresAt, new Date()),
-        ),
-      );
-    compatibilityByJob = new Map(compatibilityRows.map((row) => [row.jobId, { overallScore: row.overallScore }]));
+    const candidateProfileForMatch = await loadCandidateProfileForMatching(account.id);
+    const batchResults = await computeBatchCompatibility({
+      accountId: account.id,
+      jobs: results.map(buildJobInput),
+      candidateProfile: candidateProfileForMatch ?? {
+        fullName: null,
+        headline: null,
+        summary: null,
+        yearsExperience: null,
+        skills: [],
+        workExperience: [],
+        education: [],
+        certifications: [],
+      },
+    });
+    compatibilityByJob = new Map(
+      batchResults.map((r) => [r.jobId, { overallScore: r.score.overallScore }]),
+    );
   }
 
   let savedJobsForPage: { jobId: string }[] = [];
@@ -188,7 +199,6 @@ export default async function CandidateJobsPage({
         </div>
       </form>
 
-      <p className="text-xs text-[#64748B]">CV match percentages are not displayed until the uploaded CV can be analysed against each job. No scores are estimated.</p>
       <div className="flex items-center justify-between text-sm text-[#64748B]"><p>{total} {total === 1 ? "job" : "jobs"} found</p><span>{currentPage} / {totalPages}</span></div>
       {results.length ? (
         <section className="space-y-3.5" aria-label="Job results">
