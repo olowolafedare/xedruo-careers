@@ -92,14 +92,19 @@ export default function JobCard(props: JobCardProps) {
                 </svg>
               </span>
             )}
-            <div className="min-w-0">
-              <h2 className="text-lg font-bold text-[#0B1B3D] hover:text-[#1746D1]">
-                {title}
-              </h2>
-              <p className="mt-1 text-sm font-medium text-[#64748B]">
-                {companyName || "Company not disclosed"}
-              </p>
-            </div>
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold text-[#0B1B3D] hover:text-[#1746D1]">
+                  {title}
+                </h2>
+                <div className="mt-1 flex items-center gap-2">
+                  <p className="text-sm font-medium text-[#64748B]">
+                    {companyName || "Company not disclosed"}
+                  </p>
+                  {compatibilityScore !== null && (
+                    <CompatibilityBadge score={compatibilityScore} />
+                  )}
+                </div>
+              </div>
           </div>
           <p className="mt-4 line-clamp-2 text-sm leading-6 text-[#475569]">
             &nbsp;
