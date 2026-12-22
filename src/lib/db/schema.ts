@@ -1214,3 +1214,44 @@ export const interviews = pgTable(
     check("hireuo_interviews_duration_valid", sql`${table.durationMinutes} BETWEEN 10 AND 480`),
   ],
 );
+
+// Job-candidate compatibility scores (cached Xedrion AI assessments).
+export const hireuoJobCompatibility = pgTable(
+  "hireuo_job_compatibility",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    overallScore: integer("overall_score").notNull(),
+    confidence: integer("confidence"), // 0-100, nullable
+    matchedSkills: jsonb("matched_skills").$type<string[]>(),
+    missingSkills: jsonb("missing_skills").$type<string[]>(),
+    scoreBreakdown: jsonb("score_breakdown").$type<{
+      skills: number | null;
+      experience: number | null;
+      education: number | null;
+      location: number | null;
+      salary: number | null;
+    }>(),
+    explanation: text("explanation"),
+    schemaVersion: text("schema_version").notNull(),
+    provider: text("provider"),
+    model: text("model"),
+    computedAt: timestamp("computed_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("hireuo_job_compatibility_account_job_uidx").on(
+      table.accountId,
+      table.jobId,
+    ),
+    index("hireuo_job_compatibility_job_idx").on(table.jobId),
+    index("hireuo_job_compatibility_expires_at_idx").on(table.expiresAt),
+    check("hireuo_job_compatibility_score_range", sql`${table.overallScore} BETWEEN 0 AND 100`),
+    check("hireuo_job_compatibility_confidence_range", sql`${table.confidence} IS NULL OR ${table.confidence} BETWEEN 0 AND 100`),
+  ],
+);
