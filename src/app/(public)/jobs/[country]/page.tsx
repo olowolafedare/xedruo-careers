@@ -15,6 +15,7 @@ import {
   jobProfessionAssignments
 } from "@/src/lib/db/schema";
 import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
+import { getCountryKeywordTargets } from "@/src/lib/seo/country-keywords";
 import Link from "next/link";
 import { BriefcaseBusiness, MapPin, Building2, ArrowRight, Briefcase } from "lucide-react";
 
@@ -145,26 +146,27 @@ async function getCountryJobs(
 export const metadata = async ({ params, searchParams }: CountryPageProps) => {
   const { country } = await params;
   const countryData = await getCountryData(country);
-  
-  if (!countryData) {
-    return { title: "Not Found" };
-  }
-  
+
+  if (!countryData) return { title: "Not Found", robots: { index: false, follow: true } };
+
   const search = await searchParams;
   const page = Math.max(1, parseInt(search.page || "1"));
+  const targets = getCountryKeywordTargets(countryData.country.code, countryData.country.name);
   const canonicalUrl = page > 1
     ? `https://hireuo.xedruo.com/jobs/${country}?page=${page}`
     : `https://hireuo.xedruo.com/jobs/${country}`;
-  
+  const title = `${targets.primary} | Hireuo`.slice(0, 60);
+
   return {
-    title: `Jobs in ${countryData.country.name} | Hireuo`,
-    description: `Find ${countryData.totalJobs} job opportunities in ${countryData.country.name}. Browse by city, industry, or job type.`,
-    alternates: {
-      canonical: canonicalUrl,
-    },
+    title,
+    description: countryData.totalJobs > 0
+      ? `${targets.description} Browse ${countryData.totalJobs} current listings on Hireuo.`.slice(0, 160)
+      : `Explore Hireuo's ${countryData.country.name} job market. New verified opportunities will appear here as employers publish roles.`.slice(0, 160),
+    robots: { index: countryData.totalJobs > 0, follow: true },
+    alternates: { canonical: canonicalUrl },
     openGraph: {
-      title: `Jobs in ${countryData.country.name} | Hireuo`,
-      description: `Find ${countryData.totalJobs} job opportunities in ${countryData.country.name}.`,
+      title,
+      description: targets.description,
     },
   };
 };
