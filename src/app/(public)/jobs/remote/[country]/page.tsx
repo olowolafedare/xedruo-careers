@@ -134,6 +134,8 @@ export const metadata = async ({ params, searchParams }: RemoteCountryPageProps)
   return {
     title: `Remote Jobs in ${remoteData.country.name} | Hireuo`,
     description: `Find ${remoteData.totalJobs} remote job opportunities for ${remoteData.country.name}. Work from anywhere in ${remoteData.country.name}.`,
+    robots: { index: locationData.totalJobs > 0, follow: true },
+    robots: { index: remoteData.totalJobs > 0, follow: true },
     alternates: {
       canonical: canonicalUrl,
     },
