@@ -21,6 +21,7 @@ import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
 import { loadCandidateProfileForMatching, readSavedScores } from "@/src/lib/ai/job-matching-service";
 import { createProfileMatcher } from "@/src/lib/ai/profile-match";
 import { ExpandableText } from "./expandable-text";
+import { JobDataCredit } from "./job-data-credit";
 import { generateJobPostingSchema } from "@/src/lib/seo/job-posting";
 import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
 
@@ -71,6 +72,8 @@ export default async function JobDetailPage({
     country_code: countries.code,
     country_name: countries.name,
     source_country: sql<string>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
+    source_provider: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceProvider'`,
+    source_credit: sql<{ text: string; link: string | null } | null>`${jobProviderMappings.rawPayload}->'attribution'`,
   }).from(jobs)
     .leftJoin(companies, eq(jobs.companyId, companies.id))
     .leftJoin(countries, eq(jobs.countryId, countries.id))
@@ -131,6 +134,7 @@ export default async function JobDetailPage({
   ];
 
   const isHireuoOwned = !job.provider_id;
+  const isHeadcountJob = job.source_provider === "headcountlabs";
   const jobPostingSchema = isHireuoOwned ? generateJobPostingSchema({
     title: job.title,
     description: job.description,
@@ -235,16 +239,20 @@ export default async function JobDetailPage({
               {job.provider_id ? (
                 <>
                   <a
-                    href={whatjobsClient.buildApplyUrl(job.applicationUrl ?? job.originalJobUrl ?? `/jobs/${job.slug}`)}
+                    href={isHeadcountJob
+                      ? job.applicationUrl ?? job.originalJobUrl ?? `/jobs/${job.slug}`
+                      : whatjobsClient.buildApplyUrl(job.applicationUrl ?? job.originalJobUrl ?? `/jobs/${job.slug}`)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full rounded-xl bg-[#1746D1] px-5 py-3.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] break-words flex items-center justify-center gap-2"
                   >
-                    Apply on WhatJobs
+                    {isHeadcountJob ? "Apply on original site" : "Apply on WhatJobs"}
                     <ExternalLink size={16} />
                   </a>
                   <p className="text-xs text-[#64748B] break-words">
-                    You&rsquo;ll be redirected to WhatJobs to complete your application.
+                    {isHeadcountJob
+                      ? "This opens the original advert, where you can read the full description and apply"
+                      : "You’ll be redirected to WhatJobs to complete your application."}
                   </p>
                 </>
               ) : (
@@ -276,6 +284,7 @@ export default async function JobDetailPage({
               <ExpandableText text={job.requirements} className="mt-3" />
             </section>
           )}
+          {isHeadcountJob && <div className="border-t border-[#E2E8F0] pt-6"><JobDataCredit source={job.source_credit} /></div>}
         </article>
       </div>
     </div>

@@ -16,6 +16,7 @@ import {
 import { formatEmploymentType, formatJobLocation, formatSalary, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 import { getJobCategories, jobInCategory } from "@/src/lib/job-categories-store";
 import JobSearchForm from "./job-search-form";
+import { JobDataCredit } from "@/src/features/jobs/components/job-data-credit";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
 import {
@@ -133,6 +134,7 @@ export default async function CandidateJobsPage({
       ilike(jobs.title, `%${escapeLike(query)}%`),
       ilike(jobs.description, `%${escapeLike(query)}%`),
       ilike(jobs.requirements, `%${escapeLike(query)}%`),
+      ilike(jobs.companyName, `%${escapeLike(query)}%`),
       ilike(companies.name, `%${escapeLike(query)}%`),
     )!);
   }
@@ -177,7 +179,7 @@ export default async function CandidateJobsPage({
       .map(({ id }) => id);
   }
 
-  const pageQuery = db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, requirements: jobs.requirements, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, providerId: jobs.providerId })
+  const pageQuery = db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, requirements: jobs.requirements, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, sourceProvider: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceProvider'`, providerId: jobs.providerId })
     .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).leftJoin(jobProviderMappings, and(eq(jobProviderMappings.providerId, jobs.providerId), eq(jobProviderMappings.externalJobId, jobs.externalJobId)));
   const results = rankedIds
     ? rankedIds.length ? await pageQuery.where(inArray(jobs.id, rankedIds)) : []
@@ -315,6 +317,7 @@ export default async function CandidateJobsPage({
           {currentPage < totalPages ? <Link href={queryString(currentPage + 1)} className="font-bold text-[#1746D1] hover:underline">Next</Link> : <span className="text-[#94A3B8]">Next</span>}
         </nav>
       )}
+      {results.some(({ sourceProvider }) => sourceProvider === "headcountlabs") && <JobDataCredit />}
     </div>
   );
 }

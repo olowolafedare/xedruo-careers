@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, eq, gt, isNull, lte } from "drizzle-orm";
 
 import { getDb } from "@/src/lib/db";
 import { jobs, notifications } from "@/src/lib/db/schema";
@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
           eq(jobs.status, "published"),
           gt(jobs.expiresAt, now),
           lte(jobs.expiresAt, warningThreshold),
+          // Jobs from outside feeds have no recruiter here to tell.
+          isNull(jobs.providerId),
         ),
       );
 
@@ -75,11 +77,13 @@ export async function GET(request: NextRequest) {
         id: jobs.id,
         title: jobs.title,
         createdBy: jobs.createdBy,
+        providerId: jobs.providerId,
       });
 
-    if (expiredJobs.length) {
+    const ownExpiredJobs = expiredJobs.filter(({ providerId }) => !providerId);
+    if (ownExpiredJobs.length) {
       await db.insert(notifications).values(
-        expiredJobs.map((job) => ({
+        ownExpiredJobs.map((job) => ({
           accountId: job.createdBy,
           type: "job_expired",
           title: "Your job vacancy has expired",

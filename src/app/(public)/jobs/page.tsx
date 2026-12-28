@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight, BriefcaseBusiness, MapPin, Search } from "lu
 
 import BrandLogo from "@/src/components/shared/brand-logo";
 import { getDb } from "@/src/lib/db";
+import { JobDataCredit } from "@/src/features/jobs/components/job-data-credit";
 import { companies, countries, jobs, jobProviderMappings } from "@/src/lib/db/schema";
 import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
 
@@ -89,6 +90,7 @@ export default async function JobsPage({
     const queryMatch = or(
       ilike(jobs.title, `%${escapeLike(query)}%`),
       ilike(jobs.description, `%${escapeLike(query)}%`),
+      ilike(jobs.companyName, `%${escapeLike(query)}%`),
       ilike(companies.name, `%${escapeLike(query)}%`),
     );
     if (queryMatch) conditions.push(queryMatch);
@@ -147,6 +149,7 @@ export default async function JobsPage({
     created_at: Date;
     company_name: string;
     source_country?: string | null;
+    source_provider?: string | null;
   }[] = [];
 
   let error = false;
@@ -164,6 +167,7 @@ export default async function JobsPage({
         created_at: jobs.createdAt,
         company_name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
         source_country: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
+        source_provider: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceProvider'`,
       })
       .from(jobs)
       .leftJoin(companies, eq(jobs.companyId, companies.id))
@@ -484,6 +488,7 @@ export default async function JobsPage({
           Showing up to 100 recent published roles · New opportunities are added
           every week
         </p>
+        {results.some((job) => job.source_provider === "headcountlabs") && <div className="mt-3"><JobDataCredit /></div>}
       </div>
     </main>
   );

@@ -46,7 +46,7 @@ function isWordCharacter(character: string | undefined) {
 }
 
 /** True when the text holds the phrase as whole words, so "java" is not found in "javascript". */
-function hasPhrase(text: string, phrase: string) {
+export function hasPhrase(text: string, phrase: string) {
   for (let at = text.indexOf(phrase); at !== -1; at = text.indexOf(phrase, at + 1)) {
     if (!isWordCharacter(text[at - 1]) && !isWordCharacter(text[at + phrase.length])) return true;
   }
