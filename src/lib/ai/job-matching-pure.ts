@@ -79,6 +79,16 @@ export function buildJobInput(job: JobInput): JobInput {
   };
 }
 
+/**
+ * Turns a score from the AI into a whole number from 0 to 100, which is what the
+ * database accepts. The AI may answer 72.5, or 0.8 for 80%.
+ */
+export function toPercent(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const percent = value > 0 && value < 1 ? value * 100 : value;
+  return Math.min(100, Math.max(0, Math.round(percent)));
+}
+
 export function scoreColor(score: number | null): string {
   if (score === null) return "text-[#64748B] border-[#E2E8F0] bg-[#F8FAFF]";
   if (score >= 80) return "text-emerald-700 border-emerald-100 bg-emerald-50";

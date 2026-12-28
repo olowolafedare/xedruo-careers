@@ -7,7 +7,6 @@ import { getDb } from "@/src/lib/db";
 import {
   candidateProfiles,
   companies,
-  hireuoJobCompatibility,
   jobs,
   jobProviderMappings,
   applications,
@@ -19,6 +18,8 @@ import { formatEmploymentType, formatJobPlace, formatSalary, formatWorkplaceType
 import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
+import { loadCandidateProfileForMatching, readSavedScores } from "@/src/lib/ai/job-matching-service";
+import { createProfileMatcher } from "@/src/lib/ai/profile-match";
 import { ExpandableText } from "./expandable-text";
 import { generateJobPostingSchema } from "@/src/lib/seo/job-posting";
 import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
@@ -98,26 +99,24 @@ export default async function JobDetailPage({
   const internalDetail = `/candidate/jobs/${job.slug}?returnTo=${encodeURIComponent(backTo)}`;
   const actionReturnTo = internal ? `${internalDetail}&apply=1` : `/jobs/${job.slug}?apply=1`;
   const [candidateProfile] = internal && current?.account
-    ? await db.select({ onboardingCompleted: candidateProfiles.onboardingCompleted }).from(candidateProfiles).where(eq(candidateProfiles.accountId, current.account.id)).limit(1)
+    ? await db.select({
+        onboardingCompleted: candidateProfiles.onboardingCompleted,
+        state: candidateProfiles.state,
+        country: candidateProfiles.country,
+        workplacePreference: candidateProfiles.workplacePreference,
+      }).from(candidateProfiles).where(eq(candidateProfiles.accountId, current.account.id)).limit(1)
     : [];
   const canUseCandidateActions = !internal || candidateProfile?.onboardingCompleted;
 
   let compatibilityScore: number | null = null;
   if (internal && current?.account) {
-    const [compat] = await db
-      .select({ overallScore: hireuoJobCompatibility.overallScore })
-      .from(hireuoJobCompatibility)
-      .where(
-        and(
-          eq(hireuoJobCompatibility.accountId, current.account.id),
-          eq(hireuoJobCompatibility.jobId, job.id),
-          gt(hireuoJobCompatibility.expiresAt, new Date()),
-        ),
-      )
-      .limit(1);
-    compatibilityScore = compat?.overallScore ?? null;
+    const [aiScores, profileForMatch] = await Promise.all([
+      readSavedScores(current.account.id, [job.id]),
+      loadCandidateProfileForMatching(current.account.id),
+    ]);
+    const estimate = createProfileMatcher(profileForMatch, candidateProfile);
+    compatibilityScore = aiScores.get(job.id) ?? estimate?.({ ...job, workplaceType: job.workplace_type }) ?? null;
   }
-
 
   const countryCode = job.country_code || "NG";
 

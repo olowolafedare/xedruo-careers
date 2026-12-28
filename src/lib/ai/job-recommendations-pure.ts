@@ -17,6 +17,10 @@ const GENERIC_WORDS = new Set([
   "looking", "skilled", "qualified", "dedicated", "passionate", "motivated", "results", "driven",
 ]);
 
+export function isGenericWord(word: string) {
+  return GENERIC_WORDS.has(word);
+}
+
 /** "accountant" and "accounting" both become "account". */
 export function stemWord(word: string) {
   if (word.length < 6) return word;

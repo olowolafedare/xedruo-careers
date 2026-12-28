@@ -603,7 +603,7 @@ export function OverviewEditor({
       <p className="mt-1 text-sm leading-6 text-[#64748B]">
         Account email: <span className="font-semibold text-[#0B1B3D]">{email || "—"}</span> (sign-in
         identity). Fields below were extracted from your CV where available and can be edited freely.
-        Career preferences are optional and are never required to complete your profile.
+        Career preferences are optional and help us match you to jobs.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">

@@ -9,8 +9,11 @@ import {
   FileText,
   Sparkles,
   Trash2,
+  UploadCloud,
 } from "lucide-react";
+import { ProfileProgress } from "@/src/components/candidate/profile-progress";
 import { Avatar } from "@/src/components/shared/avatar";
+import { getProfileCompletion, type ProfileTab } from "@/src/lib/candidate/profile-completion";
 import {
   OverviewEditor,
   SECTION_CONFIGS,
@@ -54,7 +57,32 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "resume", label: "Resume" },
 ];
 
+const CV_TYPES =
+  ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
 const SUCCESS_MESSAGE_MS = 6000;
+
+/** Someone who has just signed up has no saved profile yet but can still fill one in. */
+const EMPTY_PROFILE: ProfileLike = {
+  fullName: null,
+  headline: null,
+  summary: null,
+  phone: null,
+  contactEmail: null,
+  country: null,
+  state: null,
+  city: null,
+  linkedinUrl: null,
+  githubUrl: null,
+  portfolioUrl: null,
+  websiteUrl: null,
+  yearsExperience: null,
+  workplacePreference: null,
+  searchTiming: null,
+  onboardingCompleted: false,
+  discoverable: false,
+  profilePictureKey: null,
+};
 
 export default function CandidateProfilePage() {
   const [candidate, setCandidate] = useState<ProfileLike | null>(null);
@@ -78,6 +106,10 @@ export default function CandidateProfilePage() {
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  /** Changes when the CV fills in the details, so the form shows the new values. */
+  const [detailsVersion, setDetailsVersion] = useState(0);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const pictureRef = useRef<HTMLElement>(null);
   const [justUpdated, setJustUpdated] = useState(false);
   const successTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -170,6 +202,13 @@ export default function CandidateProfilePage() {
         }
 
         const params = new URLSearchParams(window.location.search);
+        const requestedTab = TABS.find(({ key }) => key === params.get("tab"));
+        if (requestedTab) setActiveTab(requestedTab.key);
+        if (params.has("tab")) {
+          // The page is drawn once loading ends, a moment after this.
+          const target = params.get("tab") === "picture" ? pictureRef : editorRef;
+          setTimeout(() => target.current?.scrollIntoView({ block: "start" }), 100);
+        }
         if (params.get("updated")) {
           setJustUpdated(true);
           showPictureSuccess("Your profile was updated successfully.");
@@ -277,13 +316,19 @@ export default function CandidateProfilePage() {
     }
   }
 
-  async function uploadResume(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fileInput = form.elements.namedItem("resume");
-    const file =
-      fileInput instanceof HTMLInputElement ? fileInput.files?.[0] : undefined;
-    if (!file) return;
+  /** Saves the CV, then reads it to fill in the profile. */
+  async function uploadResume(file: File) {
+    if (!/\.(pdf|docx?)$/i.test(file.name)) {
+      setResumeSuccess("");
+      setResumeError("Choose a PDF, DOC or DOCX file");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setResumeSuccess("");
+      setResumeError("Choose a CV smaller than 5 MB");
+      return;
+    }
+    let documentId: string | null = null;
     setUploadingResume(true);
     setResumeError("");
     setResumeSuccess("");
@@ -301,7 +346,8 @@ export default function CandidateProfilePage() {
       if (!response.ok || !payload?.success) {
         throw new Error(payload?.error ?? "Resume upload failed.");
       }
-      if (payload.document?.id) setResumeId(payload.document.id);
+      documentId = payload.document?.id ?? null;
+      if (documentId) setResumeId(documentId);
       const latest = await fetch("/api/v1/candidate/resume", {
         credentials: "same-origin",
         cache: "no-store",
@@ -312,18 +358,16 @@ export default function CandidateProfilePage() {
         setResumeName(latestPayload.resume.originalName);
         setResumeId(latestPayload.resume.id ?? payload.document?.id ?? null);
       }
-      form.reset();
-      setResumeSuccess(
-        "CV uploaded successfully. Use “Build my profile from this CV” to extract and save its information.",
-      );
+      setResumeSuccess("CV uploaded");
     } catch (cause) {
       setResumeError(cause instanceof Error ? cause.message : "Resume upload failed.");
     } finally {
       setUploadingResume(false);
     }
+    if (documentId) await buildFromCv(documentId);
   }
 
-  async function buildFromCv() {
+  async function buildFromCv(documentId = resumeId) {
     setBuilding(true);
     setBuildError("");
     setBuildMessage("");
@@ -332,7 +376,7 @@ export default function CandidateProfilePage() {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId: resumeId ?? undefined }),
+        body: JSON.stringify({ documentId: documentId ?? undefined }),
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok || !payload?.success) {
@@ -342,9 +386,9 @@ export default function CandidateProfilePage() {
         );
       }
       await reloadSections();
-      setBuildMessage(
-        "Your profile was built from your CV. Review each tab and edit anything you like.",
-      );
+      setDetailsVersion((version) => version + 1);
+      setResumeSuccess("");
+      setBuildMessage("Your profile was filled in from your CV. Check each tab and edit anything you like");
     } catch (cause) {
       setBuildError(
         cause instanceof Error
@@ -389,12 +433,75 @@ export default function CandidateProfilePage() {
     (sum, rows) => sum + rows.length,
     0,
   );
+  const completion = getProfileCompletion({
+    profile: candidate,
+    hasResume: Boolean(resumeId || resumeUrl),
+    hasPicture: Boolean(profilePictureUrl),
+    workExperienceCount: sections.workExperience.length,
+    educationCount: sections.education.length,
+    skillsCount: sections.skills.length,
+  });
+  const cvBusy = uploadingResume || building;
+
+  function openStep(tab: ProfileTab) {
+    if (tab !== "picture") setActiveTab(tab);
+    const target = tab === "picture" ? pictureRef : editorRef;
+    // Wait for the chosen tab to be drawn before moving to it.
+    requestAnimationFrame(() => target.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  const cvStatus = (
+    <div aria-live="polite">
+      {cvBusy ? (
+        <p className="mt-3 text-sm font-semibold text-[#1746D1]">
+          {uploadingResume ? "Uploading your CV…" : "Reading your CV and filling in your profile. This can take a minute…"}
+        </p>
+      ) : resumeError || buildError ? (
+        <div role="alert" className="mt-3 text-sm font-medium text-red-700">
+          <p>{resumeError || buildError}</p>
+          {buildError ? (
+            <button type="button" onClick={() => void buildFromCv()} className="mt-1 min-h-11 font-bold underline underline-offset-4">
+              Try reading my CV again
+            </button>
+          ) : null}
+        </div>
+      ) : buildMessage || resumeSuccess ? (
+        <p role="status" className="mt-3 flex items-start gap-1.5 text-sm font-semibold text-emerald-700">
+          <CheckCircle2 size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {buildMessage || resumeSuccess}
+        </p>
+      ) : null}
+    </div>
+  );
+
+  const cvUploadButton = (
+    <label
+      className={`mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#1746D1] px-5 text-sm font-bold text-white shadow-xs transition focus-within:ring-4 focus-within:ring-blue-200 sm:inline-flex ${
+        cvBusy ? "opacity-60" : "cursor-pointer hover:bg-[#1237a8]"
+      }`}
+    >
+      <UploadCloud size={18} aria-hidden="true" />
+      {cvBusy ? "Please wait…" : resumeUrl ? "Upload a new CV" : "Upload CV and fill my profile"}
+      <input
+        type="file"
+        accept={CV_TYPES}
+        disabled={cvBusy}
+        className="sr-only"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          // Lets the same file be chosen again after a problem.
+          event.currentTarget.value = "";
+          if (file) void uploadResume(file);
+        }}
+      />
+    </label>
+  );
+
   const configFor = (key: SectionKey) =>
     SECTION_CONFIGS.find((config) => config.key === key);
 
   return (
     <div className={`space-y-7 ${justUpdated ? "animate-fade-rise" : ""}`}>
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <header>
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">
             YOUR PROFESSIONAL DETAILS
@@ -403,16 +510,10 @@ export default function CandidateProfilePage() {
             My profile
           </h1>
           <p className="mt-1.5 text-sm leading-6 text-[#64748B]">
-            Built automatically from your CV — review, edit, and add anything
-            at any time.
+            Upload your CV to fill this in, or add your details by hand. You
+            can edit anything at any time
           </p>
         </div>
-        <Link
-          href="/applicant"
-          className="inline-flex items-center gap-2 self-start rounded-xl bg-[#1746D1] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] sm:self-auto"
-        >
-          <Sparkles size={15} /> Build from CV <ArrowRight size={15} />
-        </Link>
       </header>
 
       {loading ? (
@@ -430,26 +531,18 @@ export default function CandidateProfilePage() {
         </p>
       ) : null}
 
-      {!loading && !error && !candidate?.onboardingCompleted ? (
-        <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-6">
-          <h2 className="font-bold text-[#0B1B3D]">Build your profile from your CV</h2>
-          <p className="mt-1 text-sm leading-6 text-[#475569]">
-            Upload your CV and Xedrion AI will extract your experience,
-            education, skills, and more into this profile automatically. You
-            only need your CV — no long forms.
-          </p>
-          <Link
-            href="/applicant"
-            className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#1746D1] hover:underline"
-          >
-            Upload my CV <ArrowRight size={15} />
-          </Link>
-        </section>
-      ) : null}
-
       {!loading && !error ? (
         <>
-          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
+          <ProfileProgress completion={completion} onSelect={openStep}>
+            {activeTab !== "resume" && (!resumeUrl || cvBusy || buildError || buildMessage || resumeError) ? (
+              <>
+                {!resumeUrl ? cvUploadButton : null}
+                {cvStatus}
+              </>
+            ) : null}
+          </ProfileProgress>
+
+          <section ref={pictureRef} className="scroll-mt-24 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
             <div className="flex items-center gap-4">
               <Avatar src={profilePictureUrl} name={fullName} size="2xl" />
               <div className="min-w-0 flex-1">
@@ -462,10 +555,6 @@ export default function CandidateProfilePage() {
                   </p>
                 ) : null}
                 <p className="mt-1 text-sm text-[#64748B]">
-                  {candidate?.onboardingCompleted
-                    ? "Onboarding complete"
-                    : "Onboarding not completed yet"}
-                  {" · "}
                   {sectionTotals} profile entr{sectionTotals === 1 ? "y" : "ies"} across
                   experience, education, skills, and more
                 </p>
@@ -522,6 +611,7 @@ export default function CandidateProfilePage() {
             </div>
           </section>
 
+          <div ref={editorRef} className="scroll-mt-24 space-y-7">
           <nav
             aria-label="Profile sections"
             role="tablist"
@@ -547,10 +637,10 @@ export default function CandidateProfilePage() {
             })}
           </nav>
 
-          {activeTab === "overview" && candidate ? (
+          {activeTab === "overview" ? (
             <OverviewEditor
-              key={`${candidate.fullName ?? ""}-${candidate.updatedAt ?? ""}`}
-              profile={candidate}
+              key={detailsVersion}
+              profile={candidate ?? EMPTY_PROFILE}
               email={email}
               onSaved={(profile) => setCandidate(profile)}
             />
@@ -626,36 +716,13 @@ export default function CandidateProfilePage() {
                 <h2 className="font-bold text-[#0B1B3D]">Resume</h2>
               </div>
 
-              <form onSubmit={uploadResume} className="mt-5 space-y-3">
-                <label className="block text-sm font-medium text-[#0B1B3D]">
-                  Upload or replace your CV (PDF, DOC or DOCX, max 5 MB)
-                  <input
-                    name="resume"
-                    type="file"
-                    accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    required
-                    className="mt-2 block w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] p-3 text-sm text-[#0B1B3D]"
-                  />
-                </label>
-                {resumeError ? (
-                  <p role="alert" className="animate-fade-rise text-sm text-red-700">
-                    {resumeError}
-                  </p>
-                ) : resumeSuccess ? (
-                  <p
-                    role="status"
-                    className="animate-fade-rise inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700"
-                  >
-                    <CheckCircle2 size={16} aria-hidden="true" /> {resumeSuccess}
-                  </p>
-                ) : null}
-                <button
-                  disabled={uploadingResume}
-                  className="rounded-xl bg-[#1746D1] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] disabled:opacity-50"
-                >
-                  {uploadingResume ? "Uploading…" : "Upload CV"}
-                </button>
-              </form>
+              <p className="mt-3 text-sm leading-6 text-[#64748B]">
+                Upload a PDF, DOC or DOCX up to 5 MB. We read it and fill in
+                your experience, education, skills and more. What you typed
+                yourself is kept, and you can edit everything after
+              </p>
+              {cvUploadButton}
+              {cvStatus}
 
               <p className="mt-4 text-sm text-[#64748B]">
                 {resumeUrl
@@ -674,40 +741,18 @@ export default function CandidateProfilePage() {
                 </a>
               ) : null}
 
-              <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/60 p-5">
-                <h3 className="flex items-center gap-2 font-bold text-[#1746D1]">
-                  <Sparkles size={17} /> Build my profile from this CV
-                </h3>
-                <p className="mt-1.5 text-sm leading-6 text-[#475569]">
-                  Xedrion AI extracts your experience, education, skills,
-                  certifications, projects, and more from your uploaded CV and
-                  saves them to your profile. Existing entries are matched and
-                  updated carefully — nothing is duplicated or deleted.
-                </p>
+              {resumeUrl && !cvBusy ? (
                 <button
                   type="button"
                   onClick={() => void buildFromCv()}
-                  disabled={building || !resumeUrl}
-                  className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#1746D1] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-5 flex min-h-11 items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-bold text-[#1746D1] transition hover:bg-blue-50"
                 >
-                  <Sparkles size={15} />
-                  {building ? "Building your profile…" : "Build my profile from this CV"}
+                  <Sparkles size={15} aria-hidden="true" /> Fill my profile from this CV again
                 </button>
-                {buildError ? (
-                  <p role="alert" className="mt-3 text-sm font-medium text-red-700">
-                    {buildError} Your CV remains saved — you can retry.
-                  </p>
-                ) : buildMessage ? (
-                  <p
-                    role="status"
-                    className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700"
-                  >
-                    <CheckCircle2 size={16} aria-hidden="true" /> {buildMessage}
-                  </p>
-                ) : null}
-              </div>
+              ) : null}
             </section>
           ) : null}
+          </div>
         </>
       ) : null}
 

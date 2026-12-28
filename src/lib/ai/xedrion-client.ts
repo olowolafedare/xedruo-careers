@@ -1,5 +1,6 @@
 import "server-only";
 import { CV_EXTRACTION_SCHEMA_VERSION } from "./cv-profile-extraction";
+import { toPercent } from "./job-matching-pure";
 
 export class AiUnavailableError extends Error {
   readonly code: "not_configured" | "unreachable" | "bad_response";
@@ -559,9 +560,11 @@ export async function askXedrionMatching(input: {
   let score: JobMatchingScore;
   try {
     const parsed = JSON.parse(answer);
+    const overallScore = toPercent(parsed.overallScore);
+    if (overallScore === null) throw new Error("The overall score is missing.");
     score = {
-      overallScore: typeof parsed.overallScore === "number" ? parsed.overallScore : 0,
-      confidence: typeof parsed.confidence === "number" ? parsed.confidence : null,
+      overallScore,
+      confidence: parsed.confidence === 1 ? 100 : toPercent(parsed.confidence),
       explanation: typeof parsed.explanation === "string" ? parsed.explanation : null,
       matchedSkills: Array.isArray(parsed.matchedSkills)
         ? parsed.matchedSkills.filter((s: unknown) => typeof s === "string").map(String)

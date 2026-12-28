@@ -550,9 +550,9 @@ export default function ApplicantOnboardingPage() {
             </section>
 
             <p className="mt-5 text-center text-sm text-[#64748B]">
-              Already completed your profile?{" "}
+              No CV with you?{" "}
               <Link href="/candidate/profile" className="font-bold text-[#1746D1] hover:underline">
-                Go to your profile
+                Fill in your profile by hand
               </Link>
             </p>
           </>

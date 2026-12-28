@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import { BriefcaseBusiness, MapPin } from "lucide-react";
 
 import { requireUser } from "@/src/lib/auth/require-user";
@@ -20,20 +20,62 @@ import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
 import {
   buildJobInput,
-  computeBatchCompatibility,
   loadCandidateProfileForMatching,
+  readSavedScores,
+  scoreJobsInBackground,
 } from "@/src/lib/ai/job-matching-service";
+import { escapeRegex, getProfileSearchTerms } from "@/src/lib/ai/job-recommendations-pure";
+import { createProfileMatcher, getLevelsForYears, type MatchPreferences } from "@/src/lib/ai/profile-match";
 
 export const metadata = { title: "All Jobs | Xedruo Career" };
 export const instant = false;
 
 const PAGE_SIZE = 12;
+/** The most relevant jobs are put in exact order of match. Whole pages only. */
+const RANKED_JOBS = PAGE_SIZE * 20;
+/** Enough of a job's text to find skills in, without loading every full advert. */
+const RANKING_TEXT_LENGTH = 2500;
+const sortLabels = { best: "Best match", newest: "Newest", oldest: "Oldest", salary_high: "Highest salary", salary_low: "Lowest salary" };
 const employmentTypes = ["full_time", "part_time", "contract", "internship", "temporary", "freelance"] as const;
 const experienceLevels = ["entry", "junior", "mid", "senior", "lead", "executive"] as const;
 const workplaceTypes = ["remote", "hybrid", "onsite"] as const;
 
 function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, "\\$&");
+}
+
+/**
+ * Close to the match in profile-match.ts, but worked out in the database so that
+ * the best jobs are found among all of them.
+ */
+function getRelevance(
+  { roles, skills }: { roles: string[]; skills: string[] },
+  yearsExperience: number | null,
+  preferences: MatchPreferences,
+) {
+  const sum = (parts: SQL[]) => (parts.length ? sql.join(parts, sql` + `) : sql`0`);
+  const text = sql`(${jobs.title} || ' ' || COALESCE(${jobs.requirements}, '') || ' ' || ${jobs.description})`;
+  const wholeWord = (word: string) => `(^|[^[:alnum:]])${escapeRegex(word)}([^[:alnum:]]|$)`;
+
+  const inRole = roles.length
+    ? sql`CASE WHEN ${jobs.title} ~* ${`\\m(${roles.map(escapeRegex).join("|")})`} THEN 55 ELSE 0 END`
+    : sql`0`;
+  const skillHits = sum(skills.map((skill) => sql`CASE WHEN ${text} ~* ${wholeWord(skill)} THEN 1 ELSE 0 END`));
+  const inSkills = sql`45.0 * LEAST(${skillHits}, 5) / ${sql.raw(String(Math.min(Math.max(skills.length, 1), 5)))}`;
+
+  const details: SQL[] = [];
+  const levels = getLevelsForYears(yearsExperience);
+  if (levels.length) {
+    details.push(sql`CASE WHEN ${jobs.experienceLevel} IS NULL OR ${inArray(jobs.experienceLevel, levels)} THEN 0.15 ELSE 0 END`);
+  }
+  const place = preferences.state?.trim() || preferences.country?.trim();
+  if (place) {
+    details.push(sql`CASE WHEN ${jobs.workplaceType} = 'remote' OR strpos(lower(${jobs.location}), ${place.toLowerCase()}) > 0 THEN 0.075 ELSE 0 END`);
+  }
+  const workplace = workplaceTypes.find((value) => value === preferences.workplacePreference);
+  if (workplace) details.push(sql`CASE WHEN ${eq(jobs.workplaceType, workplace)} THEN 0.075 ELSE 0 END`);
+
+  return sql`((${inRole} + ${inSkills}) * (0.7 + ${sum(details)}))`;
 }
 
 export default async function CandidateJobsPage({
@@ -56,16 +98,26 @@ export default async function CandidateJobsPage({
   const requestedCategoryId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.category ?? "") ? params.category! : "";
   const salaryMin = /^\d+$/.test(params.salaryMin ?? "") ? Number(params.salaryMin) : undefined;
   const salaryMax = /^\d+$/.test(params.salaryMax ?? "") ? Number(params.salaryMax) : undefined;
-  const sort = ["newest", "oldest", "salary_high", "salary_low"].includes(params.sort ?? "") ? params.sort! : "newest";
   const requestedPage = Number(pageParam);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10_000) : 1;
   const db = getDb();
 
-  const [categories, candidateProfile, recruiterMembership] = await Promise.all([
+  const [categories, candidateProfile, recruiterMembership, profileForMatch] = await Promise.all([
     getJobCategories(),
-    db.select({ onboardingCompleted: candidateProfiles.onboardingCompleted }).from(candidateProfiles).where(eq(candidateProfiles.accountId, account.id)).limit(1),
+    db.select({
+      onboardingCompleted: candidateProfiles.onboardingCompleted,
+      state: candidateProfiles.state,
+      country: candidateProfiles.country,
+      workplacePreference: candidateProfiles.workplacePreference,
+    }).from(candidateProfiles).where(eq(candidateProfiles.accountId, account.id)).limit(1),
     db.select({ id: companyMemberships.id }).from(companyMemberships).where(and(eq(companyMemberships.accountId, account.id), eq(companyMemberships.status, "active"))).limit(1),
+    loadCandidateProfileForMatching(account.id),
   ]);
+  const getEstimate = createProfileMatcher(profileForMatch, candidateProfile[0]);
+  const sortOptions = Object.entries(sortLabels)
+    .filter(([value]) => value !== "best" || getEstimate)
+    .map(([value, label]) => ({ value, label }));
+  const sort = sortOptions.some(({ value }) => value === params.sort) ? params.sort! : sortOptions[0].value;
 
   const category = categories.find(({ id }) => id === requestedCategoryId);
   const categoryId = category?.id ?? "";
@@ -92,40 +144,57 @@ export default async function CandidateJobsPage({
   if (salaryMax !== undefined) conditions.push(lte(jobs.salaryMin, salaryMax));
   if (category) conditions.push(jobInCategory(category));
 
-  const orderBy = sort === "oldest" ? asc(jobs.createdAt)
-    : sort === "salary_high" ? desc(jobs.salaryMax)
-      : sort === "salary_low" ? asc(jobs.salaryMin)
-        : desc(jobs.createdAt);
+  const terms = getProfileSearchTerms(profileForMatch);
+  const orderBy = sort === "best" ? desc(getRelevance(terms, profileForMatch?.yearsExperience ?? null, candidateProfile[0] ?? {}))
+    : sort === "oldest" ? asc(jobs.createdAt)
+      : sort === "salary_high" ? sql`${jobs.salaryMax} DESC NULLS LAST`
+        : sort === "salary_low" ? sql`${jobs.salaryMin} ASC NULLS LAST`
+          : desc(jobs.createdAt);
+  const order = [orderBy, desc(jobs.createdAt), desc(jobs.id)];
   const [totalRow] = await db.select({ total: count() }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...conditions));
   const total = totalRow?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const results = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, requirements: jobs.requirements, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, providerId: jobs.providerId })
-    .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).leftJoin(jobProviderMappings, and(eq(jobProviderMappings.providerId, jobs.providerId), eq(jobProviderMappings.externalJobId, jobs.externalJobId))).where(and(...conditions)).orderBy(orderBy, desc(jobs.createdAt)).limit(PAGE_SIZE).offset((currentPage - 1) * PAGE_SIZE);
+  const offset = (currentPage - 1) * PAGE_SIZE;
+
+  // The database finds the closest jobs, then the exact match puts them in order.
+  let rankedIds: string[] | null = null;
+  if (sort === "best" && getEstimate && offset < RANKED_JOBS) {
+    const closest = await db.select({
+      id: jobs.id,
+      title: jobs.title,
+      description: sql<string | null>`left(${jobs.description}, ${RANKING_TEXT_LENGTH})`,
+      requirements: sql<string | null>`left(${jobs.requirements}, ${RANKING_TEXT_LENGTH})`,
+      location: jobs.location,
+      workplaceType: jobs.workplaceType,
+      experienceLevel: jobs.experienceLevel,
+    }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...conditions)).orderBy(...order).limit(RANKED_JOBS);
+    const aiScores = await readSavedScores(account.id, closest.map(({ id }) => id));
+    rankedIds = closest
+      .map((job) => ({ id: job.id, score: aiScores.get(job.id) ?? getEstimate(job) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(offset, offset + PAGE_SIZE)
+      .map(({ id }) => id);
+  }
+
+  const pageQuery = db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, requirements: jobs.requirements, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, providerId: jobs.providerId })
+    .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).leftJoin(jobProviderMappings, and(eq(jobProviderMappings.providerId, jobs.providerId), eq(jobProviderMappings.externalJobId, jobs.externalJobId)));
+  const results = rankedIds
+    ? rankedIds.length ? await pageQuery.where(inArray(jobs.id, rankedIds)) : []
+    : await pageQuery.where(and(...conditions)).orderBy(...order).limit(PAGE_SIZE).offset(offset);
 
   const resultIds = results.map((job) => job.id);
-  type CompatEntry = { overallScore: number | null; error?: string | null };
-  let compatibilityByJob: Map<string, CompatEntry> = new Map();
-  if (resultIds.length && candidateProfile[0]?.onboardingCompleted) {
-    const candidateProfileForMatch = await loadCandidateProfileForMatching(account.id);
-    const batchResults = await computeBatchCompatibility({
+  const matchByJob = new Map<string, number>();
+  if (getEstimate && profileForMatch) {
+    const aiScores = await readSavedScores(account.id, resultIds);
+    for (const job of results) matchByJob.set(job.id, aiScores.get(job.id) ?? getEstimate(job));
+    scoreJobsInBackground({
       accountId: account.id,
-      jobs: results.map(buildJobInput),
-      candidateProfile: candidateProfileForMatch ?? {
-        fullName: null,
-        headline: null,
-        summary: null,
-        yearsExperience: null,
-        skills: [],
-        workExperience: [],
-        education: [],
-        certifications: [],
-      },
+      jobs: results.filter(({ id }) => !aiScores.has(id)).map(buildJobInput),
+      candidateProfile: profileForMatch,
     });
-    compatibilityByJob = new Map(
-      batchResults.map((r) => [r.jobId, { overallScore: r.score.overallScore, error: r.error ?? null }]),
-    );
   }
+  if (rankedIds) results.sort((a, b) => matchByJob.get(b.id)! - matchByJob.get(a.id)! || rankedIds.indexOf(a.id) - rankedIds.indexOf(b.id));
 
   let savedJobsForPage: { jobId: string }[] = [];
   let applicationsForPage: { jobId: string; status: string }[] = [];
@@ -156,15 +225,24 @@ export default async function CandidateJobsPage({
       </header>
 
       <JobSearchForm
-        key={JSON.stringify([query, location, workplace, categoryId, type, experience])}
-        values={{ q: query, location, workplace, category: categoryId, type, experience }}
+        key={JSON.stringify([query, location, workplace, categoryId, type, experience, sort])}
+        values={{ q: query, location, workplace, category: categoryId, type, experience, sort }}
         categories={categories}
         workplaceTypes={workplaceTypes.map((value) => ({ value, label: formatWorkplaceType(value) }))}
         employmentTypes={employmentTypes.map((value) => ({ value, label: formatEmploymentType(value) }))}
+        sortOptions={sortOptions}
         experienceLevels={experienceLevels.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))}
       />
 
-      <div className="flex items-center justify-between text-sm text-[#64748B]"><p>{total} {total === 1 ? "job" : "jobs"} found</p><span>{currentPage} / {totalPages}</span></div>
+      {!getEstimate && (
+        <section className="rounded-2xl border border-blue-200 bg-blue-50/70 p-5">
+          <h2 className="font-bold text-[#0B1B3D]">See how well each job matches you</h2>
+          <p className="mt-1 text-sm leading-6 text-[#475569]">Upload your CV, or add your job title and skills, and every job will show your match from 1% to 100%</p>
+          <Link href="/candidate/profile" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#1746D1] px-4 text-sm font-bold text-white transition hover:bg-[#1237a8]">Complete my profile</Link>
+        </section>
+      )}
+
+      <div className="flex items-center justify-between gap-4 text-sm text-[#64748B]"><p>{total} {total === 1 ? "job" : "jobs"} found{sort === "best" ? ", best match first" : ""}</p><span>{currentPage} / {totalPages}</span></div>
       {results.length ? (
         <section className="space-y-3.5" aria-label="Job results">
           {results.map((job) => {
@@ -180,14 +258,9 @@ export default async function CandidateJobsPage({
                       </span>
                       <div className="min-w-0">
                         <h2 className="text-lg font-bold text-[#0B1B3D] hover:text-[#1746D1]">{job.title}</h2>
-                        <div className="mt-1 flex items-center gap-2">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
                           <p className="text-sm font-medium text-[#64748B]">{job.companyName}</p>
-                          {candidateProfile[0]?.onboardingCompleted && (
-                            <CompatibilityBadge
-                              score={compatibilityByJob.get(job.id)?.overallScore ?? null}
-                              error={compatibilityByJob.get(job.id)?.error ?? null}
-                            />
-                          )}
+                          {matchByJob.has(job.id) && <CompatibilityBadge score={matchByJob.get(job.id)!} />}
                         </div>
                       </div>
                     </div>

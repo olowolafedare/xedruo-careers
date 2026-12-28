@@ -323,7 +323,7 @@ export const PATCH = withCentralAuthErrors(async function PATCH(request: NextReq
     const now = new Date();
     const db = getDb();
 
-    const [profile] = await db
+    let [profile] = await db
       .insert(candidateProfiles)
       .values({
         accountId: auth.account.id,
@@ -338,6 +338,15 @@ export const PATCH = withCentralAuthErrors(async function PATCH(request: NextReq
         },
       })
       .returning();
+
+    // Filling in the details by hand opens applications, just as uploading a CV does.
+    if (!profile.onboardingCompleted && profile.fullName && profile.country && profile.state) {
+      [profile] = await db
+        .update(candidateProfiles)
+        .set({ onboardingCompleted: true })
+        .where(eq(candidateProfiles.id, profile.id))
+        .returning();
+    }
 
     // Old match scores were based on the previous details.
     await invalidateCompatibility({ accountId: auth.account.id }).catch(() => undefined);

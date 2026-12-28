@@ -63,7 +63,7 @@ export async function RecommendedJobs({
 export function RecommendedJobsLoading() {
   return (
     <div role="status" className="space-y-3">
-      <p className="text-sm text-[#64748B]">Matching open jobs to your CV…</p>
+      <p className="text-sm text-[#64748B]">Finding jobs that match your profile…</p>
       {[0, 1, 2].map((key) => <div key={key} className="skeleton h-36 rounded-2xl" />)}
     </div>
   );

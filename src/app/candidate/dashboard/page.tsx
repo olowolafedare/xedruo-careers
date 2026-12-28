@@ -1,10 +1,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
-import { candidateDocuments, candidateProfiles } from "@/src/lib/db/schema";
+import {
+  candidateDocuments,
+  candidateEducationRecords,
+  candidateProfiles,
+  candidateSkillRecords,
+  candidateWorkExperiences,
+} from "@/src/lib/db/schema";
+import { ProfileProgress } from "@/src/components/candidate/profile-progress";
+import { getProfileCompletion } from "@/src/lib/candidate/profile-completion";
 import { Avatar } from "@/src/components/shared/avatar";
 import { getPostJobHref } from "@/src/lib/post-job";
 import { createProfilePictureUrl } from "@/src/lib/storage/r2";
@@ -16,7 +24,7 @@ export default async function CandidateDashboardPage() {
   const { account } = await requireUser("/candidate/dashboard");
   const db = getDb();
 
-  const [[profile], resumeRows, postJobHref] = await Promise.all([
+  const [[profile], resumeRows, postJobHref, [work], [education], [skills]] = await Promise.all([
     db.select({
       onboardingCompleted: candidateProfiles.onboardingCompleted,
       city: candidateProfiles.city,
@@ -25,11 +33,27 @@ export default async function CandidateDashboardPage() {
       workplacePreference: candidateProfiles.workplacePreference,
       fullName: candidateProfiles.fullName,
       headline: candidateProfiles.headline,
+      summary: candidateProfiles.summary,
+      phone: candidateProfiles.phone,
+      yearsExperience: candidateProfiles.yearsExperience,
+      searchTiming: candidateProfiles.searchTiming,
       profilePictureKey: candidateProfiles.profilePictureKey,
     }).from(candidateProfiles).where(eq(candidateProfiles.accountId, account.id)).limit(1),
     db.select({ id: candidateDocuments.id }).from(candidateDocuments).where(and(eq(candidateDocuments.accountId, account.id), eq(candidateDocuments.documentType, "resume"))).limit(1),
     getPostJobHref(account.id),
+    ...[candidateWorkExperiences, candidateEducationRecords, candidateSkillRecords].map((table) =>
+      db.select({ total: count() }).from(table)
+        .innerJoin(candidateProfiles, eq(table.profileId, candidateProfiles.id))
+        .where(eq(candidateProfiles.accountId, account.id))),
   ]);
+  const completion = getProfileCompletion({
+    profile: profile ?? null,
+    hasResume: resumeRows.length > 0,
+    hasPicture: Boolean(profile?.profilePictureKey),
+    workExperienceCount: work?.total ?? 0,
+    educationCount: education?.total ?? 0,
+    skillsCount: skills?.total ?? 0,
+  });
   // A storage problem should cost the photo, not the whole page.
   const pictureUrl = profile?.profilePictureKey
     ? await createProfilePictureUrl(profile.profilePictureKey).catch(() => null)
@@ -55,6 +79,8 @@ export default async function CandidateDashboardPage() {
         </Link>
       </div>
     </header>
+
+    {completion.percent < 100 && <ProfileProgress completion={completion} />}
 
     <section className="space-y-4">
       <div className="flex items-end justify-between gap-4">

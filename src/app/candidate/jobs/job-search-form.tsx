@@ -18,12 +18,14 @@ export default function JobSearchForm({
   workplaceTypes,
   employmentTypes,
   experienceLevels,
+  sortOptions,
 }: {
-  values: { q: string; location: string; workplace: string; category: string; type: string; experience: string };
+  values: { q: string; location: string; workplace: string; category: string; type: string; experience: string; sort: string };
   categories: JobCategoryOption[];
   workplaceTypes: Option[];
   employmentTypes: Option[];
   experienceLevels: Option[];
+  sortOptions: Option[];
 }) {
   const [open, setOpen] = useState(false);
   const openButtonRef = useRef<HTMLButtonElement>(null);
@@ -114,6 +116,11 @@ export default function JobSearchForm({
             <select name="experience" defaultValue={values.experience} className={fieldClass}>
               <option value="">Any</option>
               {experienceLevels.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className={`${labelClass} col-span-2 lg:col-span-1`}>Sort by
+            <select name="sort" defaultValue={values.sort} className={fieldClass}>
+              {sortOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
         </div>

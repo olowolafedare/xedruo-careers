@@ -1,16 +1,14 @@
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { after } from "next/server";
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
 
 import { getDb } from "../db";
 import {
-  accounts,
   candidateCertifications,
-  candidateDocuments,
   candidateEducationRecords,
   candidateProfiles,
   candidateSkillRecords,
   candidateWorkExperiences,
   hireuoJobCompatibility,
-  jobs,
 } from "../db/schema";
 import {
   buildCandidateProfileFromCv,
@@ -22,7 +20,6 @@ import {
 
 export { buildCandidateProfileFromCv, buildJobInput, scoreColor };
 import {
-  AiUnavailableError,
   askXedrionMatching,
   type JobMatchingScore,
 } from "./xedrion-client";
@@ -31,6 +28,10 @@ const JOB_MATCHING_SCHEMA_VERSION = "hireuo-job-matching/v1";
 const COMPATIBILITY_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const BATCH_MAX_CONCURRENCY = 4;
 const MATCHING_TIMEOUT_MS = 60000;
+/** Work done after the page is sent only gets a short time on the server. */
+const BACKGROUND_TIMEOUT_MS = 25_000;
+/** After this many failures in one batch the AI is down or busy, so stop asking. */
+const BACKGROUND_MAX_FAILURES = 3;
 
 export type StoredCompatibility = {
   accountId: string;
@@ -245,6 +246,7 @@ export async function computeCompatibility(input: {
     experienceLevel: string | null;
   };
   forceRefresh?: boolean;
+  timeoutMs?: number;
 }): Promise<CompatibilityResult> {
   const { accountId, jobId, job, candidateProfile, forceRefresh } = input;
 
@@ -273,7 +275,7 @@ export async function computeCompatibility(input: {
     candidateProfile,
     job,
     jobId,
-    timeoutMs: MATCHING_TIMEOUT_MS,
+    timeoutMs: input.timeoutMs ?? MATCHING_TIMEOUT_MS,
   });
 
   await storeCompatibility({
@@ -326,6 +328,9 @@ export async function computeBatchCompatibility(input: {
     certifications?: Array<{ name: string | null }>;
   };
   forceRefresh?: boolean;
+  timeoutMs?: number;
+  /** Stops after this many failures. The jobs left over are not in the results. */
+  maxFailures?: number;
 }): Promise<Array<CompatibilityResult & { error?: string }>> {
   const { accountId, jobs, candidateProfile, forceRefresh } = input;
 
@@ -361,9 +366,10 @@ export async function computeBatchCompatibility(input: {
   // Second pass: compute missing ones with bounded concurrency.
   const semaphore = new Array(BATCH_MAX_CONCURRENCY).fill(null);
   let index = 0;
+  let failures = 0;
 
   async function worker(): Promise<void> {
-    while (index < toCompute.length) {
+    while (index < toCompute.length && failures < (input.maxFailures ?? Infinity)) {
       const jobIndex = index++;
       const job = toCompute[jobIndex];
       try {
@@ -373,9 +379,11 @@ export async function computeBatchCompatibility(input: {
           candidateProfile,
           job,
           forceRefresh: true,
+          timeoutMs: input.timeoutMs,
         });
         results.push(result);
       } catch (error) {
+        failures++;
         results.push({
           accountId,
           jobId: job.id,
@@ -403,6 +411,47 @@ export async function computeBatchCompatibility(input: {
   results.sort((a, b) => (jobOrder.get(a.jobId) ?? 0) - (jobOrder.get(b.jobId) ?? 0));
 
   return results;
+}
+
+/** AI scores already saved for these jobs. */
+export async function readSavedScores(accountId: string, jobIds: string[]): Promise<Map<string, number>> {
+  if (!jobIds.length) return new Map();
+  const rows = await getDb()
+    .select({ jobId: hireuoJobCompatibility.jobId, score: hireuoJobCompatibility.overallScore })
+    .from(hireuoJobCompatibility)
+    .where(and(
+      eq(hireuoJobCompatibility.accountId, accountId),
+      inArray(hireuoJobCompatibility.jobId, jobIds),
+      gt(hireuoJobCompatibility.expiresAt, new Date()),
+    ));
+  return new Map(rows.map(({ jobId, score }) => [jobId, Math.max(1, score)]));
+}
+
+/**
+ * Asks the AI to score jobs once the page has been sent, so nobody waits for it.
+ * The scores are saved and used from the next visit on.
+ */
+export function scoreJobsInBackground(input: {
+  accountId: string;
+  jobs: JobInput[];
+  candidateProfile: CandidateProfileInput;
+}) {
+  if (!input.jobs.length) return;
+  after(async () => {
+    try {
+      const results = await computeBatchCompatibility({
+        ...input,
+        timeoutMs: BACKGROUND_TIMEOUT_MS,
+        maxFailures: BACKGROUND_MAX_FAILURES,
+      });
+      const errors = results.flatMap(({ error }) => (error ? [error] : []));
+      if (errors.length) {
+        console.error(`AI could not score ${errors.length} of ${input.jobs.length} jobs:`, [...new Set(errors)].join(" | "));
+      }
+    } catch (error) {
+      console.error("AI job scoring failed:", error);
+    }
+  });
 }
 
 /**

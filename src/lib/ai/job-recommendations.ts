@@ -1,20 +1,20 @@
 import "server-only";
 
-import { and, desc, eq, gt, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import { getDb } from "@/src/lib/db";
-import { companies, hireuoJobCompatibility, jobs } from "@/src/lib/db/schema";
+import { companies, jobs } from "@/src/lib/db/schema";
 import {
   buildJobInput,
-  computeBatchCompatibility,
   loadCandidateProfileForMatching,
+  readSavedScores,
+  scoreJobsInBackground,
 } from "./job-matching-service";
+import { createProfileMatcher } from "./profile-match";
 import { escapeRegex, getProfileSearchTerms, pickRecommendations } from "./job-recommendations-pure";
 
 const POOL_SIZE = 12;
 const MAX_RECOMMENDATIONS = 8;
-/** Scores that are not ready by then are saved and picked up on the next visit. */
-const AI_WAIT_MS = 25_000;
 
 const jobColumns = {
   id: jobs.id,
@@ -84,18 +84,6 @@ async function findCandidateJobs(terms: { roles: string[]; skills: string[] }, p
   ];
 }
 
-async function readSavedScores(accountId: string, jobIds: string[]) {
-  const rows = await getDb()
-    .select({ jobId: hireuoJobCompatibility.jobId, score: hireuoJobCompatibility.overallScore })
-    .from(hireuoJobCompatibility)
-    .where(and(
-      eq(hireuoJobCompatibility.accountId, accountId),
-      inArray(hireuoJobCompatibility.jobId, jobIds),
-      gt(hireuoJobCompatibility.expiresAt, new Date()),
-    ));
-  return new Map(rows.map(({ jobId, score }) => [jobId, score]));
-}
-
 /** Recommends open jobs that fit the candidate's CV and profile. */
 export async function getRecommendedJobs(accountId: string, preferences: Preferences) {
   const profile = await loadCandidateProfileForMatching(accountId);
@@ -107,30 +95,21 @@ export async function getRecommendedJobs(accountId: string, preferences: Prefere
   const pool = await findCandidateJobs(terms, preferences);
   if (!pool.length) return { status: "ready" as const, jobs: [] };
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const scoring = computeBatchCompatibility({
+  const saved = await readSavedScores(accountId, pool.map(({ id }) => id));
+  scoreJobsInBackground({
     accountId,
-    jobs: pool.map(buildJobInput),
+    jobs: pool.filter(({ id }) => !saved.has(id)).map(buildJobInput),
     candidateProfile: profile,
-  }).then(
-    (results) => new Map(results.filter(({ error }) => !error).map(({ jobId, score }) => [jobId, score.overallScore])),
-    (error) => {
-      console.error("Unable to score recommended jobs:", error);
-      return new Map<string, number>();
-    },
-  );
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), AI_WAIT_MS);
   });
-  const scores = (await Promise.race([scoring, timeout]))
-    ?? await readSavedScores(accountId, pool.map(({ id }) => id));
-  clearTimeout(timer);
 
+  const estimate = createProfileMatcher(profile, preferences);
   return {
     status: "ready" as const,
     jobs: pickRecommendations(
-      pool.map((job) => ({ ...job, score: scores.get(job.id) ?? null })),
+      pool.map((job) => ({ ...job, score: saved.get(job.id) ?? null })),
       MAX_RECOMMENDATIONS,
-    ),
+    )
+      .map((job) => ({ ...job, score: job.score ?? estimate?.(job) ?? null }))
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
   };
 }
