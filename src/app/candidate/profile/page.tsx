@@ -4,12 +4,21 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Award,
+  BriefcaseBusiness,
   Camera,
+  Check,
   CheckCircle2,
   FileText,
+  FolderKanban,
+  GraduationCap,
+  LayoutGrid,
   Sparkles,
   Trash2,
   UploadCloud,
+  UserRound,
+  Wrench,
+  type LucideIcon,
 } from "lucide-react";
 import { ProfileProgress } from "@/src/components/candidate/profile-progress";
 import { Avatar } from "@/src/components/shared/avatar";
@@ -46,15 +55,15 @@ type TabKey =
   | "more"
   | "resume";
 
-const TABS: { key: TabKey; label: string }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "experience", label: "Experience" },
-  { key: "education", label: "Education" },
-  { key: "skills", label: "Skills" },
-  { key: "projects", label: "Projects" },
-  { key: "certifications", label: "Certifications" },
-  { key: "more", label: "More" },
-  { key: "resume", label: "Resume" },
+const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
+  { key: "overview", label: "Overview", icon: UserRound },
+  { key: "experience", label: "Experience", icon: BriefcaseBusiness },
+  { key: "education", label: "Education", icon: GraduationCap },
+  { key: "skills", label: "Skills", icon: Wrench },
+  { key: "projects", label: "Projects", icon: FolderKanban },
+  { key: "certifications", label: "Certifications", icon: Award },
+  { key: "more", label: "More", icon: LayoutGrid },
+  { key: "resume", label: "Resume", icon: FileText },
 ];
 
 const CV_TYPES =
@@ -442,6 +451,16 @@ export default function CandidateProfilePage() {
     skillsCount: sections.skills.length,
   });
   const cvBusy = uploadingResume || building;
+  const filledTabs: Record<TabKey, boolean> = {
+    overview: !completion.missing.some(({ tab }) => tab === "overview"),
+    experience: sections.workExperience.length > 0,
+    education: sections.education.length > 0,
+    skills: sections.skills.length > 0,
+    projects: sections.projects.length > 0,
+    certifications: sections.certifications.length > 0,
+    more: sections.languages.length + sections.awards.length + sections.activities.length > 0,
+    resume: Boolean(resumeId || resumeUrl),
+  };
 
   function openStep(tab: ProfileTab) {
     if (tab !== "picture") setActiveTab(tab);
@@ -612,30 +631,42 @@ export default function CandidateProfilePage() {
           </section>
 
           <div ref={editorRef} className="scroll-mt-24 space-y-7">
-          <nav
+          {/* On a phone every section is in view as a grid. Wider screens show a row. */}
+          <div
             aria-label="Profile sections"
             role="tablist"
-            className="flex gap-2 overflow-x-auto pb-1"
+            className="grid grid-cols-4 gap-1.5 rounded-2xl border border-[#E2E8F0] bg-white p-2 shadow-xs sm:flex sm:flex-wrap sm:gap-2 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none"
           >
-            {TABS.map((tab) => {
-              const active = activeTab === tab.key;
+            {TABS.map(({ key, label, icon: Icon }) => {
+              const active = activeTab === key;
+              const filled = filledTabs[key];
               return (
                 <button
-                  key={tab.key}
+                  key={key}
+                  type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+                  onClick={() => setActiveTab(key)}
+                  className={`flex min-h-20 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl px-0.5 py-2 text-[11px] font-bold leading-tight transition max-[359px]:text-[10px] max-[359px]:tracking-tight sm:min-h-0 sm:border sm:px-4 sm:py-2.5 sm:text-sm ${
                     active
-                      ? "bg-[#1746D1] text-white shadow-xs"
-                      : "border border-[#E2E8F0] bg-white text-[#0B1B3D] hover:bg-slate-50"
+                      ? "bg-[#1746D1] text-white shadow-xs sm:border-[#1746D1]"
+                      : "text-[#475569] hover:bg-blue-50 sm:border-[#E2E8F0] sm:bg-white sm:text-[#0B1B3D] sm:hover:bg-slate-50"
                   }`}
                 >
-                  {tab.label}
+                  <span className={`relative grid size-9 place-items-center rounded-xl sm:hidden ${active ? "bg-white/20" : "bg-blue-50 text-[#1746D1]"}`}>
+                    <Icon size={19} strokeWidth={1.9} aria-hidden="true" />
+                    {filled ? (
+                      <span className="absolute -right-1.5 -top-1.5 grid size-4 place-items-center rounded-full bg-emerald-600 text-white ring-2 ring-white">
+                        <Check size={10} strokeWidth={3.5} aria-hidden="true" />
+                        <span className="sr-only">Filled in:</span>
+                      </span>
+                    ) : null}
+                  </span>
+                  {label}
                 </button>
               );
             })}
-          </nav>
+          </div>
 
           {activeTab === "overview" ? (
             <OverviewEditor
