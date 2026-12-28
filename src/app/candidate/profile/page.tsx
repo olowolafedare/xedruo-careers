@@ -552,15 +552,6 @@ export default function CandidateProfilePage() {
 
       {!loading && !error ? (
         <>
-          <ProfileProgress completion={completion} onSelect={openStep}>
-            {activeTab !== "resume" && (!resumeUrl || cvBusy || buildError || buildMessage || resumeError) ? (
-              <>
-                {!resumeUrl ? cvUploadButton : null}
-                {cvStatus}
-              </>
-            ) : null}
-          </ProfileProgress>
-
           <section ref={pictureRef} className="scroll-mt-24 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
             <div className="flex items-center gap-4">
               <Avatar src={profilePictureUrl} name={fullName} size="2xl" />
@@ -629,6 +620,15 @@ export default function CandidateProfilePage() {
               </div>
             </div>
           </section>
+
+          <ProfileProgress completion={completion} onSelect={openStep}>
+            {activeTab !== "resume" && (!resumeUrl || cvBusy || buildError || buildMessage || resumeError) ? (
+              <>
+                {!resumeUrl ? cvUploadButton : null}
+                {cvStatus}
+              </>
+            ) : null}
+          </ProfileProgress>
 
           <div ref={editorRef} className="scroll-mt-24 space-y-7">
           {/* On a phone every section is in view as a grid. Wider screens show a row. */}
