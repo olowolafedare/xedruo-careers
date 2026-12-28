@@ -9,13 +9,13 @@ import {
   candidateProfiles,
   companies,
   companyMemberships,
-  jobCategories,
-  jobCategoryAssignments,
   jobs,
   jobProviderMappings,
   savedJobs,
 } from "@/src/lib/db/schema";
-import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
+import { formatEmploymentType, formatJobLocation, formatSalary, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
+import { getJobCategories, jobInCategory } from "@/src/lib/job-categories-store";
+import JobSearchForm from "./job-search-form";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
 import {
@@ -36,13 +36,6 @@ function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, "\\$&");
 }
 
-function formatSalary(min: number | null, max: number | null, currency: string | null) {
-  if (min === null && max === null) return "Salary not specified";
-  const amount = (value: number) => `${currency ? `${currency} ` : ""}${value.toLocaleString()}`;
-  if (min !== null && max !== null) return `${amount(min)} – ${amount(max)}`;
-  return min !== null ? `From ${amount(min)}` : `Up to ${amount(max!)}`;
-}
-
 export default async function CandidateJobsPage({
   searchParams,
 }: {
@@ -60,7 +53,7 @@ export default async function CandidateJobsPage({
   const type = employmentTypes.includes(params.type as (typeof employmentTypes)[number]) ? params.type! : "";
   const workplace = workplaceTypes.includes(params.workplace as (typeof workplaceTypes)[number]) ? params.workplace! : "";
   const experience = experienceLevels.includes(params.experience as (typeof experienceLevels)[number]) ? params.experience! : "";
-  const categoryId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.category ?? "") ? params.category! : "";
+  const requestedCategoryId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.category ?? "") ? params.category! : "";
   const salaryMin = /^\d+$/.test(params.salaryMin ?? "") ? Number(params.salaryMin) : undefined;
   const salaryMax = /^\d+$/.test(params.salaryMax ?? "") ? Number(params.salaryMax) : undefined;
   const sort = ["newest", "oldest", "salary_high", "salary_low"].includes(params.sort ?? "") ? params.sort! : "newest";
@@ -69,10 +62,13 @@ export default async function CandidateJobsPage({
   const db = getDb();
 
   const [categories, candidateProfile, recruiterMembership] = await Promise.all([
-    db.select({ id: jobCategories.id, name: jobCategories.name }).from(jobCategories).where(eq(jobCategories.isActive, true)).orderBy(asc(jobCategories.displayOrder), asc(jobCategories.name)),
+    getJobCategories(),
     db.select({ onboardingCompleted: candidateProfiles.onboardingCompleted }).from(candidateProfiles).where(eq(candidateProfiles.accountId, account.id)).limit(1),
     db.select({ id: companyMemberships.id }).from(companyMemberships).where(and(eq(companyMemberships.accountId, account.id), eq(companyMemberships.status, "active"))).limit(1),
   ]);
+
+  const category = categories.find(({ id }) => id === requestedCategoryId);
+  const categoryId = category?.id ?? "";
 
   if (!candidateProfile.length && recruiterMembership.length) {
     const { redirect } = await import("next/navigation");
@@ -94,9 +90,7 @@ export default async function CandidateJobsPage({
   if (experience) conditions.push(eq(jobs.experienceLevel, experience as (typeof experienceLevels)[number]));
   if (salaryMin !== undefined) conditions.push(gte(jobs.salaryMax, salaryMin));
   if (salaryMax !== undefined) conditions.push(lte(jobs.salaryMin, salaryMax));
-  if (categoryId) {
-    conditions.push(inArray(jobs.id, db.select({ jobId: jobCategoryAssignments.jobId }).from(jobCategoryAssignments).where(eq(jobCategoryAssignments.categoryId, categoryId))));
-  }
+  if (category) conditions.push(jobInCategory(category));
 
   const orderBy = sort === "oldest" ? asc(jobs.createdAt)
     : sort === "salary_high" ? desc(jobs.salaryMax)
@@ -161,44 +155,14 @@ export default async function CandidateJobsPage({
         <p className="mt-1.5 text-sm leading-6 text-[#64748B]">Discover opportunities and manage your recruitment activity in one place</p>
       </header>
 
-      <form id="explore-jobs" action="/candidate/jobs" className="scroll-mt-24 space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs">
-        <label className="block text-xs font-semibold text-[#64748B]">Search jobs
-          <input name="q" defaultValue={query} placeholder="Job title, skills, company or description" className="mt-1.5 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-3 text-sm font-normal text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100" />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <details className="group rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] p-3">
-            <summary className="cursor-pointer list-none text-sm font-semibold text-[#0B1B3D]">Location <span className="float-right text-xs font-normal text-[#64748B]">{location || workplace || "Any location"}</span></summary>
-            <div className="mt-3 space-y-3">
-              <label className="block text-xs font-medium text-[#64748B]">City, state or country
-                <input name="location" defaultValue={location} placeholder="e.g. Lagos, Nigeria" className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]" />
-              </label>
-              <label className="block text-xs font-medium text-[#64748B]">Work arrangement
-                <select name="workplace" defaultValue={workplace} className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]">
-                  <option value="">Any arrangement</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">Onsite</option>
-                </select>
-              </label>
-            </div>
-          </details>
-          <details className="group rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] p-3">
-            <summary className="cursor-pointer list-none text-sm font-semibold text-[#0B1B3D]">Categories <span className="float-right text-xs font-normal text-[#64748B]">{categoryId ? "Selected" : type || experience || "All categories"}</span></summary>
-            <div className="mt-3 grid gap-3">
-              <label className="block text-xs font-medium text-[#64748B]">Industry / category
-                <select name="category" defaultValue={categoryId} className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]"><option value="">All industries</option>{categories.map((category)=><option key={category.id} value={category.id}>{category.name}</option>)}</select>
-              </label>
-              <label className="block text-xs font-medium text-[#64748B]">Job type
-                <select name="type" defaultValue={type} className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]"><option value="">All types</option>{employmentTypes.map((value)=><option key={value} value={value}>{formatEmploymentType(value)}</option>)}</select>
-              </label>
-              <label className="block text-xs font-medium text-[#64748B]">Experience level
-                <select name="experience" defaultValue={experience} className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm font-normal text-[#0B1B3D]"><option value="">Any level</option>{experienceLevels.map((value)=><option key={value} value={value}>{value[0].toUpperCase()+value.slice(1)}</option>)}</select>
-              </label>
-            </div>
-          </details>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button className="rounded-xl bg-[#1746D1] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8]">Search jobs</button>
-          <Link href="/candidate/jobs" className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-semibold text-[#64748B] hover:text-[#0B1B3D]">Clear filters</Link>
-        </div>
-      </form>
+      <JobSearchForm
+        key={JSON.stringify([query, location, workplace, categoryId, type, experience])}
+        values={{ q: query, location, workplace, category: categoryId, type, experience }}
+        categories={categories}
+        workplaceTypes={workplaceTypes.map((value) => ({ value, label: formatWorkplaceType(value) }))}
+        employmentTypes={employmentTypes.map((value) => ({ value, label: formatEmploymentType(value) }))}
+        experienceLevels={experienceLevels.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))}
+      />
 
       <div className="flex items-center justify-between text-sm text-[#64748B]"><p>{total} {total === 1 ? "job" : "jobs"} found</p><span>{currentPage} / {totalPages}</span></div>
       {results.length ? (

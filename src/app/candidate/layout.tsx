@@ -1,13 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import CandidateNavigation, { CandidateMobileNavigation } from "./candidate-navigation";
+import { Plus } from "lucide-react";
+import CandidateNavigation, { CandidateJobsTabs, CandidateMobileNavigation } from "./candidate-navigation";
 import ThemeToggle from "@/src/components/shared/theme-toggle";
 import { requireUser } from "@/src/lib/auth/require-user";
+import { getPostJobHref } from "@/src/lib/post-job";
 
 export const instant = false;
 
 export default async function CandidateLayout({ children }: { children: ReactNode }) {
-  await requireUser("/candidate/dashboard");
+  const { account } = await requireUser("/candidate/dashboard");
+  const postJobHref = await getPostJobHref(account.id);
   return (
     <div className="workspace-shell min-h-screen bg-[#F8FAFF] text-[#0B1B3D]">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-[#E2E8F0] bg-white px-5 py-6 lg:flex">
@@ -34,10 +37,10 @@ export default async function CandidateLayout({ children }: { children: ReactNod
               <span>xedruo <span className="font-semibold text-[#1746D1]">career</span></span>
             </Link>
             <p className="hidden text-sm font-medium text-[#64748B] lg:block">Your career workspace</p>
-            <div className="flex items-center gap-3"><Link href="/candidate/jobs" className="text-sm font-bold text-[#1746D1] lg:hidden">Find jobs</Link><ThemeToggle /></div>
+            <div className="flex items-center gap-3"><Link href={postJobHref} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1746D1] px-3.5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8]"><Plus size={16} aria-hidden="true" />Post job</Link><ThemeToggle /></div>
           </div>
         </header>
-        <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-6xl px-5 py-8 pb-28 sm:px-8 sm:py-10 sm:pb-28">{children}</main>
+        <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-6xl px-5 py-8 pb-28 sm:px-8 sm:py-10 sm:pb-28"><CandidateJobsTabs />{children}</main>
       </div>
     </div>
   );

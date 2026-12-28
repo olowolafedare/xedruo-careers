@@ -6,6 +6,7 @@ import { getDb } from "../../../../../lib/db";
 import { candidateProfiles } from "../../../../../lib/db/schema";
 import { requireApiUser } from "../../../../../lib/auth/require-api-user";
 import { CentralAuthError } from "../../../../../lib/auth/central-auth";
+import { invalidateCompatibility } from "@/src/lib/ai/job-matching-service";
 import { withCentralAuthErrors } from "../../../../../lib/auth/central-auth-response";
 
 export const GET = withCentralAuthErrors(async function GET() {
@@ -172,6 +173,9 @@ export const PUT = withCentralAuthErrors(async function PUT(request: NextRequest
       })
       .returning();
 
+    // Old match scores were based on the previous details.
+    await invalidateCompatibility({ accountId: auth.account.id }).catch(() => undefined);
+
     return NextResponse.json({
       success: true,
       profile,
@@ -334,6 +338,9 @@ export const PATCH = withCentralAuthErrors(async function PATCH(request: NextReq
         },
       })
       .returning();
+
+    // Old match scores were based on the previous details.
+    await invalidateCompatibility({ accountId: auth.account.id }).catch(() => undefined);
 
     return NextResponse.json({ success: true, profile });
   } catch (error) {

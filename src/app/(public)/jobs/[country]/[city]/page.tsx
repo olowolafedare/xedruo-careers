@@ -162,7 +162,6 @@ export const metadata = async ({ params, searchParams }: CityPageProps) => {
     title: `Jobs in ${locationName} | Hireuo`,
     description: `Find ${locationData.totalJobs} job opportunities in ${locationName}, ${locationData.country.name}. Browse by industry or job type.`,
     robots: { index: locationData.totalJobs > 0, follow: true },
-    robots: { index: remoteData.totalJobs > 0, follow: true },
     alternates: {
       canonical: canonicalUrl,
     },

@@ -19,7 +19,7 @@ export function ExpandableText({ text, className = "" }: ExpandableTextProps) {
 
   return (
     <div className={className}>
-      <div className="whitespace-pre-wrap break-words overflow-wrap-anywhere text-sm leading-7 text-[#475569] max-w-full overflow-hidden">
+      <div className="whitespace-pre-wrap break-words overflow-wrap-anywhere text-[15px] leading-7 text-[#475569] max-w-full overflow-hidden">
         {displayText}
       </div>
       {shouldTruncate && (

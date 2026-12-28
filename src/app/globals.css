@@ -899,7 +899,14 @@ html.dark {
   outline-offset: 2px;
 }
 
-button,
+/* In the base layer, so text size and weight utilities still work on buttons. */
+@layer base {
+  button {
+    font: inherit;
+  }
+}
+
+/* Left at 16px on purpose: iPhones zoom the page when a smaller field is tapped. */
 input,
 textarea,
 select {

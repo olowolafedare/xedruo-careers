@@ -70,7 +70,6 @@ export default function CompatibilityBadge({
                 stroke="currentColor"
                 strokeWidth="3"
                 strokeLinecap="round"
-                className="absolute -inset-0.5"
               >
                 <circle cx="12" cy="12" r="10" />
                 <path d="M12 6a6 6 0 0 1 6 6" />

@@ -6,6 +6,7 @@ import { getDb } from "@/src/lib/db";
 import { jobs } from "@/src/lib/db/schema";
 import { UNTITLED_JOB } from "@/src/features/jobs/schemas/job-schema";
 import { isXedrionEnabled } from "@/src/plugins/xedrion/config";
+import { getJobCategories, getJobCategoryId } from "@/src/lib/job-categories-store";
 
 async function getDraft(id: string, companyId: string) {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null;
@@ -31,6 +32,7 @@ async function getDraft(id: string, companyId: string) {
     salaryMax: job.salaryMax,
     salaryCurrency: job.salaryCurrency ?? "",
     applicationDeadline: job.applicationDeadline?.toISOString().slice(0, 10) ?? "",
+    categoryId: await getJobCategoryId(job.id),
   };
   return { draft, version: `${job.id}:${job.updatedAt.getTime()}` };
 }
@@ -47,7 +49,10 @@ export default async function NewRecruiterJobPage({
   if (!["owner", "admin", "hr_manager", "recruiter"].includes(membership.role))
     redirect("/recruiter/jobs");
 
-  const saved = typeof draftId === "string" ? await getDraft(draftId, company.id) : null;
+  const [saved, categories] = await Promise.all([
+    typeof draftId === "string" ? getDraft(draftId, company.id) : null,
+    getJobCategories(),
+  ]);
   // The draft was posted, closed or removed since the link was made.
   if (draftId && !saved) redirect("/recruiter/jobs");
 
@@ -66,6 +71,7 @@ export default async function NewRecruiterJobPage({
         key={saved?.version ?? "new"}
         companyId={company.id}
         aiEnabled={isXedrionEnabled()}
+        categories={categories}
         draft={saved?.draft}
       />
     </div>

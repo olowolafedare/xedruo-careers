@@ -12,6 +12,7 @@ import {
   BuildProfileError,
 } from "../../../../../../lib/ai/build-profile";
 import { aiErrorResponse } from "../../../../../../lib/ai/ai-store";
+import { invalidateCompatibility } from "../../../../../../lib/ai/job-matching-service";
 
 const buildSchema = z.object({
   documentId: z.string().uuid().optional().nullable(),
@@ -42,6 +43,8 @@ export const POST = withCentralAuthErrors(async function POST(
       accountId: auth.account.id,
       documentId: parsed.data.documentId ?? null,
     });
+    // Old match scores were based on the previous CV.
+    await invalidateCompatibility({ accountId: auth.account.id }).catch(() => undefined);
 
     return NextResponse.json({
       success: true,

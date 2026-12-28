@@ -1,72 +1,73 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, MapPin, UserRound, FileText } from "lucide-react";
-import { and, desc, eq, gt, ilike, isNull, or, sql } from "drizzle-orm";
+import { ArrowRight, MapPin } from "lucide-react";
+import { and, eq } from "drizzle-orm";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
-import { candidateDocuments, candidateProfiles, companies, jobs } from "@/src/lib/db/schema";
+import { candidateDocuments, candidateProfiles } from "@/src/lib/db/schema";
 import { Avatar } from "@/src/components/shared/avatar";
+import { getPostJobHref } from "@/src/lib/post-job";
+import { createProfilePictureUrl } from "@/src/lib/storage/r2";
+import { RecommendedJobs, RecommendedJobsLoading } from "./recommended-jobs";
 
 export const instant = false;
 
 export default async function CandidateDashboardPage() {
   const { account } = await requireUser("/candidate/dashboard");
   const db = getDb();
-  const now = new Date();
 
-  const [profileRows, resumeRows] = await Promise.all([
+  const [[profile], resumeRows, postJobHref] = await Promise.all([
     db.select({
       onboardingCompleted: candidateProfiles.onboardingCompleted,
+      city: candidateProfiles.city,
       state: candidateProfiles.state,
       country: candidateProfiles.country,
       workplacePreference: candidateProfiles.workplacePreference,
       fullName: candidateProfiles.fullName,
+      headline: candidateProfiles.headline,
+      profilePictureKey: candidateProfiles.profilePictureKey,
     }).from(candidateProfiles).where(eq(candidateProfiles.accountId, account.id)).limit(1),
     db.select({ id: candidateDocuments.id }).from(candidateDocuments).where(and(eq(candidateDocuments.accountId, account.id), eq(candidateDocuments.documentType, "resume"))).limit(1),
+    getPostJobHref(account.id),
   ]);
-  const profile = profileRows[0];
-  const locationConditions = [profile?.state, profile?.country].filter((value): value is string => Boolean(value?.trim())).map((value) => ilike(jobs.location, `%${value.replace(/[\\%_]/g, "\\$&")}%`));
-  const recommendationConditions = [eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, now))];
-  if (locationConditions.length) recommendationConditions.push(or(...locationConditions)!);
-  if (["remote", "hybrid", "onsite"].includes(profile?.workplacePreference ?? "")) recommendationConditions.push(eq(jobs.workplaceType, profile!.workplacePreference as "remote" | "hybrid" | "onsite"));
-  let jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(...recommendationConditions)).orderBy(desc(jobs.createdAt)).limit(8);
-  if (!jobsRows.length && recommendationConditions.length > 2) jobsRows = await db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, location: jobs.location, workplaceType: jobs.workplaceType, employmentType: jobs.employmentType, experienceLevel: jobs.experienceLevel, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, createdAt: jobs.createdAt }).from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).where(and(eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, now)))).orderBy(desc(jobs.createdAt)).limit(8);
-  const values = { profile, hasResume: resumeRows.length > 0, jobsRows };
+  // A storage problem should cost the photo, not the whole page.
+  const pictureUrl = profile?.profilePictureKey
+    ? await createProfilePictureUrl(profile.profilePictureKey).catch(() => null)
+    : null;
+  const place = [profile?.city, profile?.state, profile?.country].filter(Boolean).join(", ");
 
   return <div className="space-y-8">
-    <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+    <header className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-6">
       <div className="flex items-center gap-4">
-        <Avatar src={null} name={values.profile?.fullName || undefined} size="xl" />
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">YOUR CAREER WORKSPACE</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0B1B3D] sm:text-4xl">Welcome{values.profile?.fullName ? `, ${values.profile.fullName.split(" ")[0]}` : ""}</h1>
-          <p className="mt-2 text-sm text-[#64748B]">Your job recommendations and application progress.</p>
+        <Avatar src={pictureUrl} name={profile?.fullName || undefined} size="xl" className="shrink-0" />
+        <div className="min-w-0 flex-1">
+          <h1 className="break-words text-xl font-extrabold tracking-tight text-[#0B1B3D] sm:text-2xl">{profile?.fullName || "Welcome"}</h1>
+          <p className="mt-1 line-clamp-2 break-words text-sm leading-6 text-[#475569]">{profile?.headline || "Add your job title in Profile"}</p>
+          {place && <p className="mt-1 flex items-center gap-1.5 text-[13px] text-[#64748B]"><MapPin size={14} className="shrink-0" aria-hidden="true" />{place}</p>}
         </div>
       </div>
-      <Link
-          href="/recruiter-onboarding"
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#1746D1] px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-slate-50"
-        >
-          Post job <ArrowRight size={16} />
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:flex">
+        <Link href={profile?.onboardingCompleted ? "/candidate/profile" : "/applicant"} className="inline-flex items-center justify-center rounded-xl bg-blue-50 px-4 py-3 text-center text-sm font-bold text-[#1746D1] transition hover:bg-blue-100">
+          {profile?.onboardingCompleted ? "View profile" : "Complete profile"}
         </Link>
+        <Link href={postJobHref} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1746D1] px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8]">
+          Post job <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      </div>
     </header>
 
-    {!values.profile?.onboardingCompleted && <section className="flex flex-col justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-5 sm:flex-row sm:items-center">
-      <div className="flex items-start gap-3"><UserRound size={20} className="mt-0.5 text-[#1746D1]"/><div><h2 className="font-bold text-[#0B1B3D]">Complete your profile</h2><p className="mt-1 text-sm text-[#475569]">Add your details to improve job relevance and apply for roles.</p></div></div>
-      <Link href="/candidate/profile" className="text-sm font-bold text-[#1746D1] hover:underline">Complete profile <ArrowRight size={15} className="inline"/></Link>
-    </section>}
-
     <section className="space-y-4">
-      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-        <div><h2 className="text-xl font-bold tracking-tight text-[#0B1B3D]">Recommended jobs</h2><p className="mt-1 text-sm text-[#64748B]">A simple list of current opportunities based on your profile.</p></div>
-        <Link href="/candidate/jobs" className="text-sm font-bold text-[#1746D1] hover:underline">See all jobs <ArrowRight size={14} className="inline"/></Link>
+      <div className="flex items-end justify-between gap-4">
+        <div><h2 className="text-xl font-bold tracking-tight text-[#0B1B3D]">Recommended jobs</h2><p className="mt-1 text-sm text-[#64748B]">Matched to your CV and profile</p></div>
+        <Link href="/candidate/jobs" className="shrink-0 py-1 text-sm font-bold text-[#1746D1] hover:underline">See all jobs</Link>
       </div>
-      {!values.hasResume && <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-[#475569]"><FileText size={19} className="shrink-0 text-[#1746D1]"/><span>Upload your CV in Profile to prepare for CV-based job matching.</span><Link href="/candidate/profile" className="ml-auto shrink-0 font-bold text-[#1746D1]">Upload CV</Link></div>}
-      {values.jobsRows.length ? <div className="divide-y divide-[#E2E8F0] rounded-2xl border border-[#E2E8F0] bg-white">
-        {values.jobsRows.map((job)=><Link key={job.id} href={`/candidate/jobs/${job.slug}`} className="flex flex-col gap-2 p-4 transition hover:bg-blue-50/40 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <div className="min-w-0"><h3 className="font-bold text-[#0B1B3D] hover:text-[#1746D1]">{job.title}</h3><p className="mt-1 text-sm text-[#64748B]">{job.companyName}</p><p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#94A3B8]"><span className="inline-flex items-center gap-1"><MapPin size={12}/>{job.location || (job.workplaceType === "remote" ? "Remote" : "Location not specified")}</span><span>{job.employmentType.replaceAll("_"," ")}</span>{job.experienceLevel && <span>{job.experienceLevel} level</span>}</p></div>
-          <span className="shrink-0 text-sm font-semibold text-[#1746D1]">View job <ArrowRight size={14} className="inline"/></span>
-        </Link>)}
-      </div> : <p className="rounded-xl border border-dashed border-[#E2E8F0] bg-white p-6 text-sm text-[#64748B]">No published opportunities are available right now.</p>}
+      <Suspense fallback={<RecommendedJobsLoading />}>
+        <RecommendedJobs
+          accountId={account.id}
+          hasResume={resumeRows.length > 0}
+          preferences={{ state: profile?.state, country: profile?.country, workplacePreference: profile?.workplacePreference }}
+        />
+      </Suspense>
     </section>
   </div>;
 }

@@ -23,12 +23,14 @@ export type JobDraft = {
   salaryMax: number | null;
   salaryCurrency: string;
   applicationDeadline: string;
+  categoryId: string;
 };
 
 type JobComposerProps = {
   companyId: string;
   /** Whether the Xedrion AI plugin is switched on for this deployment. */
   aiEnabled: boolean;
+  categories: { id: string; name: string }[];
   /** A saved draft to carry on with. */
   draft?: JobDraft;
 };
@@ -53,6 +55,7 @@ const typedFields = ["title", "description", "responsibilities", "requirements",
 function JobComposerForm({
   companyId,
   aiEnabled,
+  categories,
   draft,
   onFinished,
 }: JobComposerProps & { onFinished: () => void }) {
@@ -240,6 +243,12 @@ function JobComposerForm({
           Job title *
           <input name="title" defaultValue={draft?.title} className={fieldClass} maxLength={200} required placeholder="e.g. Financial Accountant" />
         </label>
+        {categories.length > 0 && <label className="text-sm font-semibold sm:col-span-2">
+          Job category *
+          <select name="category_id" className={fieldClass} required defaultValue={draft?.categoryId ?? ""}>
+            <option value="" disabled>Choose a category</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>}
         <label className="text-sm font-semibold">
           Employment type *
           <select name="employment_type" className={fieldClass} required defaultValue={draft?.employmentType ?? "full_time"}>

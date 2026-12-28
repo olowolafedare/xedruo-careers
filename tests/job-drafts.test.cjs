@@ -27,6 +27,8 @@ beforeEach(() => {
     memberships: [{ role: "recruiter" }],
     stillDraft: true,
     writes: [],
+    categories: [],
+    categoryFails: false,
   });
 });
 
@@ -60,6 +62,13 @@ const mocks = {
   "@/src/lib/auth/central-auth": { CentralAuthError: class extends Error {} },
   "@/src/lib/auth/central-auth-response": { withCentralAuthErrors: (handler) => handler },
   "@/src/features/jobs/schemas/job-schema": schema,
+  "@/src/lib/ai/job-matching-service": { invalidateCompatibility: async () => 0 },
+  "@/src/lib/job-categories-store": {
+    setJobCategory: async (jobId, categoryId) => {
+      if (state.categoryFails) throw new Error("database unavailable");
+      state.categories.push([jobId, categoryId]);
+    },
+  },
 };
 
 const routeFile = path.resolve(__dirname, "../src/app/api/v1/jobs/[jobId]/route.ts");
@@ -144,4 +153,24 @@ test("a draft needs a real title and a description before it goes live", () => {
     schema.missingForPublishing({ title: schema.UNTITLED_JOB, description: "" }),
     ["a job title", "a job description"],
   );
+});
+
+test("the chosen category is saved with the job", async () => {
+  const categoryId = "33333333-3333-4333-8333-333333333333";
+  await save({ ...complete, category_id: categoryId, publish: true });
+  assert.deepEqual(state.categories, [[JOB_ID, categoryId]]);
+});
+
+test("a missing or malformed category changes nothing", async () => {
+  await save({ ...complete, publish: true });
+  await save({ ...complete, category_id: "finance", publish: true });
+  assert.deepEqual(state.categories, []);
+});
+
+test("a category problem does not stop a job from posting", async () => {
+  state.categoryFails = true;
+  const { status } = await save({
+    ...complete, category_id: "33333333-3333-4333-8333-333333333333", publish: true,
+  });
+  assert.equal(status, 200);
 });

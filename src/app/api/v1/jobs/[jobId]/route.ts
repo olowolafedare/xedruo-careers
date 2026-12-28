@@ -14,6 +14,7 @@ import {
   toDraftValues,
 } from "@/src/features/jobs/schemas/job-schema";
 import { invalidateCompatibility } from "@/src/lib/ai/job-matching-service";
+import { setJobCategory } from "@/src/lib/job-categories-store";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -110,6 +111,14 @@ export const PUT = withCentralAuthErrors(async function PUT(
     }
 
     await invalidateCompatibility({ jobId }).catch(() => undefined);
+
+    // The job itself is saved by now, so a category problem must not fail it.
+    const categoryId = typeof input.category_id === "string" ? input.category_id : null;
+    if (categoryId === "" || (categoryId && UUID.test(categoryId))) {
+      await setJobCategory(jobId, categoryId).catch((error) => {
+        console.error("Unable to save the job category:", error);
+      });
+    }
 
     return NextResponse.json({ job });
   } catch (error) {

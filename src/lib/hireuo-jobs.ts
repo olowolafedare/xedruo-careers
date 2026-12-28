@@ -39,3 +39,22 @@ export function formatJobLocation(job: {
       : "Location not specified")
   );
 }
+
+/** The place a job is based, kept apart from how it is worked (remote, on-site). */
+export function formatJobPlace(location: string | null | undefined, country?: string | null) {
+  return location?.trim() || country?.trim() || "Location not specified";
+}
+
+export function formatSalary(
+  min: number | null | undefined,
+  max: number | null | undefined,
+  currency: string | null | undefined,
+) {
+  // Imported jobs use 0 when the employer gave no figure.
+  const from = min || null;
+  const to = max || null;
+  const amount = (value: number) => `${currency ? `${currency} ` : ""}${value.toLocaleString("en")}`;
+  if (from !== null && to !== null) return from === to ? amount(from) : `${amount(from)} – ${amount(to)}`;
+  if (from !== null) return `From ${amount(from)}`;
+  return to !== null ? `Up to ${amount(to)}` : "Salary not specified";
+}

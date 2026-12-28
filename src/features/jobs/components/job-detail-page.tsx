@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
-import { ArrowLeft, BriefcaseBusiness, ExternalLink, MapPin } from "lucide-react";
+import { ArrowLeft, Banknote, BriefcaseBusiness, Clock, ExternalLink, House, MapPin, TrendingUp, type LucideIcon } from "lucide-react";
 
 import { getDb } from "@/src/lib/db";
 import {
@@ -15,7 +15,7 @@ import {
   countries,
 } from "@/src/lib/db/schema";
 import { getCurrentSession } from "@/src/lib/auth/session-store";
-import { formatEmploymentType, formatJobLocation, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
+import { formatEmploymentType, formatJobPlace, formatSalary, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
@@ -121,6 +121,16 @@ export default async function JobDetailPage({
 
   const countryCode = job.country_code || "NG";
 
+  const facts: { label: string; value: string; icon: LucideIcon; wide?: boolean }[] = [
+    { label: "Location", value: formatJobPlace(job.location, job.country_name ?? job.source_country), icon: MapPin, wide: true },
+    { label: "Salary", value: formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency), icon: Banknote, wide: true },
+    { label: "Work type", value: formatWorkplaceType(job.workplace_type), icon: House },
+    { label: "Job type", value: formatEmploymentType(job.employment_type), icon: Clock },
+    ...(job.experienceLevel
+      ? [{ label: "Experience", value: job.experienceLevel[0].toUpperCase() + job.experienceLevel.slice(1), icon: TrendingUp }]
+      : []),
+  ];
+
   const isHireuoOwned = !job.provider_id;
   const jobPostingSchema = isHireuoOwned ? generateJobPostingSchema({
     title: job.title,
@@ -187,58 +197,36 @@ export default async function JobDetailPage({
       <Link href={backTo} className="inline-flex items-center gap-2 text-sm font-semibold text-[#64748B] transition hover:text-[#1746D1]">
         <ArrowLeft size={16} /> All jobs
       </Link>
-<div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
-            <article className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-9 overflow-x-hidden">
-              <div className="flex items-start gap-4 min-w-0">
-                {job.company_logo && (
-                  <img src={job.company_logo} alt={`${job.company_name || "Employer"} logo`} className="size-12 shrink-0 rounded-full object-cover border border-[#E2E8F0]" />
-                )}
-                {!job.company_logo && (
-                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
-                    <BriefcaseBusiness size={22} />
-                  </span>
-                )}
-                <div className="min-w-0 flex-1">
-                  <h1 className="text-2xl font-bold tracking-tight text-[#0B1B3D] sm:text-3xl break-words">{job.title}</h1>
-                  <p className="mt-1.5 flex items-center gap-2 font-medium text-[#64748B] break-words">
-                    {job.company_name || "Company not disclosed"}
-                    {internal && current?.account && (
-                      <CompatibilityBadge score={compatibilityScore} showLabel={compatibilityScore !== null} />
-                    )}
-                  </p>
-                  <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#64748B]">
-                    <span className="inline-flex items-center gap-1.5 break-words">
-                      <MapPin size={15} className="shrink-0" />
-                      <span className="break-words">{formatJobLocation({ location: job.location, workplace_type: job.workplace_type })}</span>
-                    </span>
-                    <span className="break-words">{formatEmploymentType(job.employment_type)}{job.workplace_type ? ` · ${formatWorkplaceType(job.workplace_type)}` : ""}</span>
-                    {job.source_country && job.provider_id ? (
-                      <span className="break-words inline-flex items-center gap-1 text-[11px] font-semibold text-[#1746D1] uppercase tracking-wider">
-                        {job.source_country}
-                      </span>
-                    ) : null}
-                    <span className="break-words">Posted {new Date(job.created_at).toLocaleDateString("en", { dateStyle: "medium" })}</span>
-                  </p>
+      <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <header className="min-w-0 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-8 lg:col-start-1">
+          <div className="flex items-center gap-3">
+            {job.company_logo ? (
+              <img src={job.company_logo} alt={`${job.company_name || "Employer"} logo`} className="size-12 shrink-0 rounded-xl border border-[#E2E8F0] object-cover" />
+            ) : (
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
+                <BriefcaseBusiness size={22} aria-hidden="true" />
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="break-words font-semibold leading-snug text-[#0B1B3D]">{job.company_name || "Company not disclosed"}</p>
+              <p className="mt-0.5 text-[13px] text-[#64748B]">Posted {new Date(job.created_at).toLocaleDateString("en", { dateStyle: "medium" })}</p>
+            </div>
+          </div>
+          <h1 className="mt-5 text-balance break-words text-[26px] font-extrabold leading-[1.2] tracking-tight text-[#0B1B3D] sm:text-[32px]">{job.title}</h1>
+          {internal && compatibilityScore !== null && <div className="mt-3"><CompatibilityBadge score={compatibilityScore} /></div>}
+          <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-[#E2E8F0] pt-5">
+            {facts.map(({ label, value, icon: Icon, wide }) => (
+              <div key={label} className={`flex min-w-0 items-start gap-2.5 ${wide ? "col-span-2 sm:col-span-1" : ""}`}>
+                <Icon size={18} className="mt-0.5 shrink-0 text-[#1746D1]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <dt className="text-[13px] text-[#64748B]">{label}</dt>
+                  <dd className="mt-0.5 break-words text-[15px] font-semibold leading-snug text-[#0B1B3D]">{value}</dd>
                 </div>
               </div>
-              <div className="mt-8 border-t border-[#E2E8F0] pt-6 min-w-0">
-            <h2 className="text-lg font-bold text-[#0B1B3D]">About the role</h2>
-            <ExpandableText text={job.description} className="mt-3" />
-          </div>
-          {job.responsibilities && (
-            <div className="mt-8 border-t border-[#E2E8F0] pt-6 min-w-0">
-              <h2 className="text-lg font-bold text-[#0B1B3D]">Responsibilities</h2>
-              <ExpandableText text={job.responsibilities} className="mt-3" />
-            </div>
-          )}
-          {job.requirements && (
-            <div className="mt-8 border-t border-[#E2E8F0] pt-6 min-w-0">
-              <h2 className="text-lg font-bold text-[#0B1B3D]">Requirements</h2>
-              <ExpandableText text={job.requirements} className="mt-3" />
-            </div>
-          )}
-        </article>
-        <aside className="min-w-0 h-fit space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs overflow-x-hidden">
+            ))}
+          </dl>
+        </header>
+        <aside className="h-fit min-w-0 space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="min-w-0">
             <h2 className="font-bold text-[#0B1B3D] break-words">Interested in this role?</h2>
             <p className="mt-1.5 text-sm leading-6 text-[#64748B] break-words">Submit your application to let the hiring team know you&apos;re interested</p>
@@ -272,6 +260,24 @@ export default async function JobDetailPage({
           )}
           <p className="text-xs leading-5 text-[#94A3B8] break-words">Track your application from your candidate workspace</p>
         </aside>
+        <article className="min-w-0 space-y-7 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-8 lg:col-start-1">
+          <section>
+            <h2 className="text-lg font-bold text-[#0B1B3D]">About the role</h2>
+            <ExpandableText text={job.description} className="mt-3" />
+          </section>
+          {job.responsibilities && (
+            <section className="border-t border-[#E2E8F0] pt-6">
+              <h2 className="text-lg font-bold text-[#0B1B3D]">Responsibilities</h2>
+              <ExpandableText text={job.responsibilities} className="mt-3" />
+            </section>
+          )}
+          {job.requirements && (
+            <section className="border-t border-[#E2E8F0] pt-6">
+              <h2 className="text-lg font-bold text-[#0B1B3D]">Requirements</h2>
+              <ExpandableText text={job.requirements} className="mt-3" />
+            </section>
+          )}
+        </article>
       </div>
     </div>
   </>;
