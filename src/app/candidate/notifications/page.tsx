@@ -1,15 +1,11 @@
-import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import {
   Bell,
   CheckCheck,
-  ArrowUpRight,
-  BriefcaseBusiness,
-  CalendarDays,
-  ClipboardCheck,
 } from "lucide-react";
 import { and, desc, eq } from "drizzle-orm";
 import { EmptyState } from "@/src/components/candidate/empty-state";
+import { BoxGrid, JobBox, type NewsIcon } from "@/src/components/candidate/job-box";
 import { PageHeader } from "@/src/components/candidate/page-header";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
@@ -88,23 +84,24 @@ export default async function CandidateNotificationsPage() {
     (notification) => !notification.isRead,
   ).length;
 
-  const iconForType = (type: string) => {
+  const iconForType = (type: string): NewsIcon => {
     switch (type) {
       case "application_update":
-        return BriefcaseBusiness;
+        return "application";
       case "interview_invitation":
       case "interview_reminder":
-        return CalendarDays;
+      case "interview_scheduled":
+        return "interview";
       case "assessment_assigned":
       case "assessment_result":
-        return ClipboardCheck;
+        return "assessment";
       default:
-        return Bell;
+        return "other";
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader title="Notifications">{unreadCount ? `${unreadCount} unread` : "News about your applications, interviews and assessments"}</PageHeader>
 
       {loadError ? (
@@ -120,76 +117,31 @@ export default async function CandidateNotificationsPage() {
       ) : !notificationsList.length ? (
         <EmptyState icon={Bell} title="You're all caught up" description="Updates about your applications, interviews and assessments will show here." action="Find jobs" href="/candidate/jobs" />
       ) : (
-        <section className="divide-y divide-[#E2E8F0] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white" aria-label="Your notifications">
+        <BoxGrid label="Your notifications">
           {notificationsList.map((notification) => {
-            const Icon = iconForType(notification.notificationType);
-
+            const url = notification.actionUrl;
             return (
-              <article
+              <JobBox
                 key={notification.id}
-                className={`p-4 sm:p-5 ${notification.isRead ? "" : "bg-blue-50/50"}`}
+                href={url?.startsWith("/") && !url.startsWith("//") ? url : undefined}
+                title={notification.title}
+                icon={iconForType(notification.notificationType)}
+                tint={notification.isRead ? "grey" : "blue"}
+                lines={[notification.message]}
+                status={`${notification.isRead ? "" : "New, "}${notification.createdAt.toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" })}`}
               >
-                <div className="flex items-start gap-3.5">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
-                    <Icon size={20} />
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-bold text-[#0B1B3D]">{notification.title}</h2>
-                      {!notification.isRead && (
-                        <span className="size-2 rounded-full bg-[#1746D1]" />
-                      )}
-                    </div>
-
-                    <p className="mt-1 text-sm leading-6 text-[#475569]">
-                      {notification.message}
-                    </p>
-
-                    <p className="mt-1.5 text-[13px] text-[#64748B]">
-                      {new Date(notification.createdAt).toLocaleString(
-                        "en-NG",
-                        {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        },
-                      )}
-                    </p>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-x-5">
-                      {notification.actionUrl?.startsWith("/") &&
-                        !notification.actionUrl.startsWith("//") && (
-                          <Link
-                            href={notification.actionUrl}
-                            className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-[#1746D1] hover:underline"
-                          >
-                            View details <ArrowUpRight size={15} />
-                          </Link>
-                        )}
-
-                      {!notification.isRead && (
-                        <form action={markAsRead}>
-                          <input
-                            type="hidden"
-                            name="notificationId"
-                            value={notification.id}
-                          />
-                          <button
-                            type="submit"
-                            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#64748B] hover:text-[#0B1B3D]"
-                          >
-                            <CheckCheck size={15} />
-                            Mark as read
-                          </button>
-                        </form>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </article>
+                {!notification.isRead && (
+                  <form action={markAsRead}>
+                    <input type="hidden" name="notificationId" value={notification.id} />
+                    <button type="submit" className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-blue-50 text-[13px] font-bold text-[#1746D1] transition hover:bg-blue-100">
+                      <CheckCheck size={15} aria-hidden="true" />Mark as read
+                    </button>
+                  </form>
+                )}
+              </JobBox>
             );
           })}
-        </section>
+        </BoxGrid>
       )}
     </div>
   );

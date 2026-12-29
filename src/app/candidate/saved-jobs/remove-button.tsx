@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark } from "lucide-react";
+import { Bookmark, RotateCcw } from "lucide-react";
 
 /** Takes a job off the saved list. A second tap puts it back until the page is left. */
 export function RemoveButton({ jobId, title }: { jobId: string; title: string }) {
@@ -28,10 +28,11 @@ export function RemoveButton({ jobId, title }: { jobId: string; title: string })
     }
   }
 
+  const label = failed ? "That didn't work. Try again" : saved ? `Remove ${title} from saved jobs` : `Save ${title} again`;
   return (
-    <button type="button" onClick={() => void toggle()} disabled={busy} aria-pressed={saved} aria-label={`Saved: ${title}`} className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold transition hover:bg-blue-50 disabled:opacity-50 ${failed ? "text-red-700" : saved ? "text-[#1746D1]" : "text-[#64748B]"}`}>
-      <Bookmark size={17} fill={saved ? "currentColor" : "none"} aria-hidden="true" />
-      <span aria-live="polite">{failed ? "Try again" : saved ? "Saved" : "Save again"}</span>
+    <button type="button" onClick={() => void toggle()} disabled={busy} aria-label={label} title={label} className={`grid size-11 place-items-center rounded-2xl transition active:scale-90 disabled:opacity-50 ${failed ? "text-red-700" : "text-[#1746D1]"}`}>
+      {failed ? <RotateCcw size={20} aria-hidden="true" /> : <Bookmark size={20} fill={saved ? "currentColor" : "none"} aria-hidden="true" />}
+      <span role="status" className="sr-only">{failed ? label : saved ? "" : "Removed from saved jobs"}</span>
     </button>
   );
 }

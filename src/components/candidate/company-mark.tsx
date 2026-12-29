@@ -17,7 +17,7 @@ export function CompanyMark({ name, logoUrl }: { name: string | null; logoUrl?: 
   if (logoUrl && /^https:\/\//.test(logoUrl) && !failed) {
     // Logos come from many outside sites, which next/image would each need listed.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={logoUrl} alt="" loading="lazy" onError={() => setFailed(true)} className="size-12 shrink-0 rounded-xl border border-[#E2E8F0] bg-white object-contain" />;
+    return <img src={logoUrl} alt="" loading="lazy" ref={(image) => { if (image?.complete && !image.naturalWidth) setFailed(true); }} onError={() => setFailed(true)} className="size-12 shrink-0 rounded-xl border border-[#E2E8F0] bg-white object-contain" />;
   }
   const label = name?.trim() || "?";
   const tint = tints[[...label].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % tints.length];

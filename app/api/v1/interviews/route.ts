@@ -28,6 +28,7 @@ const interviewColumns = {
   status: interviews.status,
   createdAt: interviews.createdAt,
   jobTitle: jobs.title,
+  logoUrl: jobs.logoUrl,
   companyName: sql<string | null>`COALESCE(${jobs.companyName}, ${companies.name})`,
   candidateName: candidateProfiles.fullName,
 };

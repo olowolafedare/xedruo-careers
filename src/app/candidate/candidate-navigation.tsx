@@ -79,24 +79,22 @@ export function CandidateMobileNavigation() {
   </nav>;
 }
 
-/** The pages behind "Jobs" on a phone. On a computer they are in the sidebar. */
-export function CandidateJobsTabs() {
+export type JobsTabCounts = { assessments: number; notifications: number };
+
+/** The pages behind "Jobs" on a phone, as icon boxes. On a computer they are in the sidebar. */
+export function CandidateJobsTabs({ counts }: { counts: JobsTabCounts }) {
   const { pathname, inJobs } = useCandidateNavigationState();
-  const activeRef = useRef<HTMLAnchorElement>(null);
-
-  // Bring the open tab into view without moving the page itself.
-  useEffect(() => {
-    const tab = activeRef.current;
-    const list = tab?.parentElement;
-    if (tab && list) list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
-  }, [pathname]);
-
   if (!inJobs) return null;
-  // The short names keep all five in view on a phone, so none is hidden off the edge.
-  return <nav aria-label="Jobs sections" className="-mx-5 -mt-8 mb-6 border-b border-[#E2E8F0] bg-white sm:-mx-8 sm:-mt-10 lg:hidden">
-    <div className="relative flex justify-between gap-1 overflow-x-auto px-2.5 [scrollbar-width:none] sm:justify-start sm:gap-4 sm:px-5 [&::-webkit-scrollbar]:hidden">{jobLinks.map(({ href, short }) => {
+  const waiting: Record<string, number> = { "/candidate/assessments": counts.assessments, "/candidate/notifications": counts.notifications };
+  // The short names fit all five in one row, so none is hidden off the edge.
+  return <nav data-jobs-tabs aria-label="Jobs sections" className="-mx-2 -mt-4 mb-5 sm:mx-0 lg:hidden">
+    <div className="grid grid-cols-5 gap-1.5 sm:gap-3">{jobLinks.map(({ href, short, icon: Icon }) => {
       const active = pathname === href || pathname.startsWith(`${href}/`);
-      return <Link key={href} ref={active ? activeRef : undefined} href={href} aria-current={active ? "page" : undefined} className={`relative inline-flex min-h-12 shrink-0 items-center px-2 text-sm transition focus-visible:-outline-offset-2 min-[400px]:px-2.5 min-[400px]:text-[15px] ${active ? "font-bold text-[#1746D1]" : "font-semibold text-[#64748B] hover:text-[#1746D1]"}`}>{short}{active && <span aria-hidden="true" className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-[#1746D1] dark:bg-[#8AB4FF]" />}</Link>;
+      const total = waiting[href] ?? 0;
+      return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`relative flex h-19.5 min-w-0 flex-col items-center justify-center gap-1.5 rounded-[18px] text-[11px] font-bold tracking-tight transition active:scale-95 min-[380px]:text-[11.5px] sm:text-sm ${active ? "bg-[#1746D1] text-white" : "bg-white text-[#0B1B3D]"}`}>
+        <Icon size={24} className={active ? "" : "text-[#1746D1]"} aria-hidden="true" />{short}
+        {total > 0 && <span className="absolute right-1.5 top-1.5 min-w-4.5 rounded-full bg-[#F5B83D] px-1 text-center text-[11px] font-extrabold leading-4.5 tabular-nums text-[#0A1733]">{total > 9 ? "9+" : total}<span className="sr-only"> waiting</span></span>}
+      </Link>;
     })}</div>
   </nav>;
 }

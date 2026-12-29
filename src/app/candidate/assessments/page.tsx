@@ -1,9 +1,8 @@
-import Link from "next/link";
-import { CheckCircle2, ChevronRight, ClipboardCheck, FileText, Timer } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, FileText, Timer } from "lucide-react";
 import { and, desc, eq, sql } from "drizzle-orm";
 
-import { CompanyMark } from "@/src/components/candidate/company-mark";
 import { EmptyState } from "@/src/components/candidate/empty-state";
+import { BoxGrid, JobBox } from "@/src/components/candidate/job-box";
 import { PageHeader } from "@/src/components/candidate/page-header";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
@@ -43,32 +42,20 @@ export default async function AssessmentsPage() {
     .orderBy(desc(applications.updatedAt));
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Assessments">Skills tests that employers ask you to take</PageHeader>
+    <div className="space-y-4">
+      <PageHeader title="Assessments">{rows.length ? `${rows.length} to take, sent in Messages` : "Skills tests that employers ask you to take"}</PageHeader>
       {rows.length ? (
-        <section className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
-          <ul className="divide-y divide-[#E2E8F0]">
-            {rows.map((row) => (
-              <li key={row.id}>
-                <Link href={`/candidate/applications/${row.id}`} className="group flex items-center gap-3.5 p-4 transition hover:bg-[#F8FAFF] sm:p-5">
-                  <CompanyMark name={row.companyName} logoUrl={row.logoUrl} />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="break-words text-[17px] font-bold leading-snug text-[#0B1B3D] group-hover:text-[#1746D1]">{row.title}</h2>
-                    <p className="mt-0.5 break-words text-sm text-[#475569]">{row.companyName || "Company not disclosed"}</p>
-                  </div>
-                  <ChevronRight size={20} className="shrink-0 text-[#94A3B8]" aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="border-t border-[#E2E8F0] bg-[#F8FAFF] px-4 py-3 text-sm leading-6 text-[#475569] sm:px-5">Employers send the test and its instructions in <Link href="/candidate/messages" className="font-bold text-[#1746D1] underline">Messages</Link>.</p>
-        </section>
+        <BoxGrid label="Your assessments">
+          {rows.map((row) => (
+            <JobBox key={row.id} href="/candidate/messages" title={row.title} logoUrl={row.logoUrl} lines={[row.companyName || "Company not disclosed"]} status="See Messages" />
+          ))}
+        </BoxGrid>
       ) : (
         <EmptyState icon={ClipboardCheck} title="No assessments right now" description="When an employer moves you to the assessment stage, the job will show here." action="See my jobs" href="/candidate/applications" />
       )}
-      <section>
+      <section className="pt-3">
         <h2 className="text-lg font-bold tracking-tight text-[#0B1B3D]">Before you start a test</h2>
-        <ul className="mt-3 divide-y divide-[#E2E8F0] rounded-2xl border border-[#E2E8F0] bg-white px-4 sm:px-5">
+        <ul className="mt-3 divide-y divide-[#E2E8F0] rounded-[22px] bg-white px-4 sm:px-5">
           {guidance.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex gap-3.5 py-4">
               <Icon size={20} className="mt-0.5 shrink-0 text-[#1746D1]" aria-hidden="true" />

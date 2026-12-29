@@ -54,6 +54,7 @@ export default async function CandidateApplicationDetailPage({ params }: { param
         <Link href="/candidate/messages" className="inline-flex items-center gap-2 rounded-xl bg-[#1746D1] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1237a8]"><MessageCircle size={16}/>Messages</Link>
       </div>
     </section>
+    {describeStatus(application.status).next && <p className="rounded-2xl bg-blue-50 px-5 py-4 text-sm font-semibold leading-6 text-[#0B1B3D]">{describeStatus(application.status).next}</p>}
     <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-8">
       <h2 className="text-lg font-bold text-[#0B1B3D]">Application timeline</h2>
       <ol className="mt-5 space-y-4 border-l border-blue-100 pl-5">
