@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { ArrowRight, Building2, Globe2, ShieldCheck } from "lucide-react";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { getVerifiedCompanyIds } from "@/src/lib/badges/store";
 import { requireRecruiter } from "../_lib/context";
 import CompanyProfileForm from "./company-profile-form";
 
 export default async function RecruiterCompanyPage() {
   const { company, membership } = await requireRecruiter();
+  const isVerified = (await getVerifiedCompanyIds([company.id])).size > 0;
   return (
     <div className="space-y-7">
       <header>
@@ -22,7 +25,7 @@ export default async function RecruiterCompanyPage() {
             <Building2 size={22} />
           </span>
           <div className="min-w-0">
-            <h2 className="text-xl font-bold text-[#0B1B3D]">{company.name}</h2>
+            <h2 className="text-xl font-bold text-[#0B1B3D]">{company.name}{isVerified && <VerifiedBadge size="md" className="ml-1.5" />}</h2>
             <p className="mt-2 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-[#475569]">
               {company.description ||
                 "No company description has been added yet"}

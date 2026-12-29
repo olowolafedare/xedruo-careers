@@ -8,6 +8,7 @@ import {
 import { centralAuthErrorResponse } from "../../../../../lib/auth/central-auth-response";
 
 import { ensureLocalAccount } from "../../../../../lib/auth/account-store";
+import { ACCOUNT_SUSPENDED_MESSAGE, isAccountSuspended } from "../../../../../lib/auth/account-suspended";
 import { createSession } from "../../../../../lib/auth/session-store";
 
 export async function POST(request: NextRequest) {
@@ -62,6 +63,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (isAccountSuspended(error)) {
+      return NextResponse.json({ error: ACCOUNT_SUSPENDED_MESSAGE }, { status: 403 });
+    }
     if (error instanceof CentralAuthError) {
       return centralAuthErrorResponse(error, {
         401: "Invalid Xedruo ID or password.",

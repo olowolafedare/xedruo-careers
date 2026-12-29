@@ -9,12 +9,24 @@ import {
 import { and, count, desc, eq, inArray } from "drizzle-orm";
 
 import { requireRecruiter } from "../_lib/context";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { orIfMissing } from "@/src/lib/db/missing-table";
+import { getLatestApplication, getVerifiedCompanyIds } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import { applications, jobs } from "@/src/lib/db/schema";
 
 export default async function RecruiterDashboardPage() {
   const { company, membership } = await requireRecruiter();
   const db = getDb();
+  const [verified, badgeRequest] = await Promise.all([
+    getVerifiedCompanyIds([company.id]),
+    ["owner", "admin"].includes(membership.role) ? orIfMissing(getLatestApplication({ companyId: company.id }), null) : null,
+  ]);
+  const isVerified = verified.size > 0;
+  const badgeNotice = {
+    invited: "Your company is invited to get the blue badge",
+    information_requested: "Your blue badge request needs more details",
+  }[badgeRequest?.status as string];
 
   const [
     [totalJobsResult],
@@ -96,13 +108,20 @@ export default async function RecruiterDashboardPage() {
 
   return (
     <div className="space-y-8">
+      {badgeNotice && (
+        <Link href="/recruiter/verification" className="flex items-center gap-3 rounded-2xl bg-[#0B1B3D] px-5 py-4 text-sm font-bold text-white transition hover:bg-[#13295a]">
+          <VerifiedBadge size="lg" />
+          <span className="flex-1">{badgeNotice}</span>
+          <span className="shrink-0 underline underline-offset-4">Open</span>
+        </Link>
+      )}
       <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">
             RECRUITER WORKSPACE
           </p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0B1B3D] sm:text-4xl">
-            Welcome to {company.name} Workspace
+            Welcome to {company.name}{isVerified && <VerifiedBadge size="lg" className="mx-1.5" />} Workspace
           </h1>
           <p className="mt-1.5 text-sm leading-6 text-[#64748B]">
             Manage your openings and keep candidate conversations moving

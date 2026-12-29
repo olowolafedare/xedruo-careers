@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Bookmark, ChevronRight, MessageSquare, Search } from "lucide-react";
 import { and, asc, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { requireUser } from "@/src/lib/auth/require-user";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { getVerifiedAccountIds } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import {
   applications,
@@ -97,6 +99,7 @@ export default async function CandidateDashboardPage() {
   const pictureUrl = profile?.profilePictureKey
     ? await createProfilePictureUrl(profile.profilePictureKey).catch(() => null)
     : null;
+  const isVerified = (await getVerifiedAccountIds([account.id])).size > 0;
   const now = new Date().getTime();
   const firstName = profile?.fullName?.trim().split(/\s+/)[0];
   const stages = STAGES.map(({ label, statuses }) => ({
@@ -115,7 +118,7 @@ export default async function CandidateDashboardPage() {
           <div className="flex min-w-0 items-center gap-4">
             <Avatar src={pictureUrl} name={profile?.fullName || undefined} size="xl" className="shrink-0" />
             <div className="min-w-0">
-              <h1 className="break-words text-2xl font-extrabold tracking-tight sm:text-[28px]">{firstName ? `Welcome back, ${firstName}` : "Welcome"}</h1>
+              <h1 className="break-words text-2xl font-extrabold tracking-tight sm:text-[28px]">{firstName ? `Welcome back, ${firstName}` : "Welcome"}{isVerified && <VerifiedBadge size="lg" className="ml-2" />}</h1>
               <p className="mt-1 line-clamp-2 break-words text-sm leading-6 text-[#B9C8EA]">{profile?.headline || "Add your job title in Profile"}</p>
             </div>
           </div>

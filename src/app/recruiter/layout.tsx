@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { connection } from "next/server";
+import SiteAnnouncement from "@/src/components/shared/site-announcement";
 import ThemeToggle from "@/src/components/shared/theme-toggle";
 import {
+  BadgeCheck,
   Building2,
   CalendarDays,
   LayoutDashboard,
@@ -24,6 +26,7 @@ const navigation = [
   { href: "/recruiter/messages", label: "Messages", icon: MessageCircle },
   { href: "/recruiter/interviews", label: "Interviews", icon: CalendarDays },
   { href: "/recruiter/company", label: "Company Profile", icon: Building2 },
+  { href: "/recruiter/verification", label: "Blue Badge", icon: BadgeCheck },
   { href: "/recruiter/settings", label: "Settings", icon: Settings },
 ];
 
@@ -133,6 +136,7 @@ export default async function RecruiterLayout({
           </nav>
         </header>
         <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-6xl px-5 py-8 sm:px-8 sm:py-10">
+          <SiteAnnouncement audience="recruiters" />
           {children}
         </main>
       </div>

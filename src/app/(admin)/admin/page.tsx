@@ -1,265 +1,98 @@
-import { connection } from "next/server";
-import { count, eq } from "drizzle-orm";
-import { getDb } from "../../../lib/db";
-import {
-  applications,
-  candidateProfiles,
-  companies,
-  countries,
-  jobProviders,
-  jobs,
-} from "../../../lib/db/schema";
-import { whatjobsConfig } from "../../../lib/integrations/whatjobs/config";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 
-export default async function AdminPage() {
-  await connection();
+import { ActivityList } from "@/src/features/admin/components/activity-list";
+import { DailyBars } from "@/src/features/admin/components/daily-bars";
+import { Notice, PageHeader, Panel } from "@/src/features/admin/components/ui";
+import { readParam, timeAgo, type SearchParams } from "@/src/features/admin/format";
+import { getActivity, getOverview, getQueueCounts } from "@/src/features/admin/queries";
+import { requireStaff } from "@/src/lib/auth/require-staff";
+import { isPaystackReady } from "@/src/lib/badges/paystack";
+import { getSiteSettings } from "@/src/lib/admin/settings";
 
-  const db = getDb();
+/** The road from applying to being hired. Each application is counted once, where it is now. */
+const stages = [
+  { label: "Applied", statuses: ["submitted"] },
+  { label: "In review", statuses: ["under_review", "shortlisted", "assessment"] },
+  { label: "Interview", statuses: ["interview"] },
+  { label: "Offer or hired", statuses: ["offered", "hired"] },
+  { label: "Closed", statuses: ["rejected", "withdrawn"] },
+];
 
-  const [
-    [companyCount],
-    [jobCount],
-    [applicationCount],
-    [candidateCount],
-    [whatjobsProvider],
-  ] = await Promise.all([
-    db.select({ total: count() }).from(companies),
-    db.select({ total: count() }).from(jobs),
-    db.select({ total: count() }).from(applications),
-    db.select({ total: count() }).from(candidateProfiles),
-    db
-      .select()
-      .from(jobProviders)
-      .where(eq(jobProviders.slug, "whatjobs"))
-      .limit(1),
-  ]);
+function dueText(date: Date | null) {
+  if (!date) return "Waiting";
+  return date < new Date() ? `Overdue, was due ${timeAgo(date)}` : `Due ${timeAgo(date)}`;
+}
 
-  const whatjobsProviderRow = (whatjobsProvider as unknown as Array<{
-    id: string;
-    lastSyncedAt: Date | null;
-    syncFrequencyHours: number;
-  }>)[0];
-  const whatjobsJobCount = whatjobsProviderRow
-    ? (
-        await db
-          .select({ total: count() })
-          .from(jobs)
-          .where(eq(jobs.providerId, whatjobsProviderRow.id))
-      )[0]?.total ?? 0
-    : 0;
-
-  const allCountries = await db
-    .select({
-      id: countries.id,
-      name: countries.name,
-      code: countries.code,
-      isActive: countries.isActive,
-    })
-    .from(countries)
-    .where(eq(countries.isActive, true))
-    .orderBy(countries.name);
-
-  const countryConfigs = allCountries.map(country => {
-    const config = whatjobsConfig.getCountryConfig(country.code);
-    return {
-      countryCode: config.countryCode,
-      countryName: country.name,
-      publisherId: config.publisherId,
-      isConfigured: config.isConfigured,
-      isEnabled: config.isEnabled && whatjobsProviderRow !== undefined,
-      lastSyncedAt: whatjobsProviderRow?.lastSyncedAt ?? null,
-      jobCount: 0,
-    };
-  });
-
-  const metrics = [
-    {
-      label: "Companies",
-      value: companyCount.total,
-      detail: "Companies registered on Xedruo Career",
-    },
-    {
-      label: "Job postings",
-      value: jobCount.total,
-      detail: "Including drafts and closed roles",
-    },
-    {
-      label: "Applications",
-      value: applicationCount.total,
-      detail: "Applications across the platform",
-    },
-    {
-      label: "Candidate profiles",
-      value: candidateCount.total,
-      detail: "Profiles created by candidates",
-    },
-    {
-      label: "WhatJobs jobs",
-      value: whatjobsJobCount,
-      detail: whatjobsProviderRow ? "Synced from WhatJobs FeedAPI" : "Not configured",
-    },
+export default async function AdminPage({ searchParams }: { searchParams: SearchParams }) {
+  const { can, staff } = await requireStaff();
+  const [params, overview, counts, activity, settings] = await Promise.all([searchParams, getOverview(), getQueueCounts(), getActivity({ limit: 8 }), getSiteSettings()]);
+  const queues = [
+    { label: "Blue badge requests", href: "/admin/badges", total: counts.badges, next: overview.nextBadges.map((row) => ({ href: `/admin/badges/${row.id}`, title: row.name ?? "Unnamed", detail: dueText(row.dueAt), late: Boolean(row.dueAt && row.dueAt < new Date()) })) },
+    { label: "Companies to approve", href: "/admin/companies?view=waiting", total: counts.companies, next: overview.nextCompanies.map((row) => ({ href: `/admin/companies/${row.id}`, title: row.name, detail: `Joined ${timeAgo(row.createdAt)}`, late: false })) },
+    { label: "Jobs to approve", href: "/admin/jobs?view=waiting", total: counts.jobs, next: overview.nextJobs.map((row) => ({ href: `/admin/jobs/${row.id}`, title: row.title, detail: `Sent ${timeAgo(row.updatedAt)}`, late: false })) },
+  ];
+  const stageTotals = stages.map((stage) => ({ ...stage, value: overview.stages.filter((row) => stage.statuses.includes(row.status)).reduce((sum, row) => sum + row.value, 0) }));
+  const most = Math.max(1, ...stageTotals.map((stage) => stage.value));
+  const totals = [
+    { label: "Users", value: overview.people, href: "/admin/users" },
+    { label: "Companies", value: overview.companyTotal, href: "/admin/companies" },
+    { label: "Live jobs", value: overview.live, detail: `${overview.ownLive.toLocaleString("en")} posted by employers here`, href: "/admin/jobs?view=live" },
+    { label: "Applications", value: overview.applicationTotal, href: "/admin/applications" },
   ];
 
-  const formattedPublisherId = (publisherId: string | null) => {
-    if (!publisherId) return "Not configured";
-    return publisherId.length > 4
-      ? `***-${publisherId.slice(-4)}`
-      : "***";
-  };
-
   return (
-    <div className="space-y-8">
-      <header>
-        <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">
-          Staff portal
-        </p>
-        <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B1B3D]">
-          Platform overview
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-[#64748B]">
-          A live snapshot of activity across Xedruo Career
-        </p>
-      </header>
+    <>
+      <PageHeader title="Overview">What needs a decision, and how the site is doing.</PageHeader>
+      {readParam(params.denied) && <Notice tone="warning">Your staff role can’t open that page. A super admin can change your role.</Notice>}
+      {overview.refunds > 0 && can("payments.manage") && <Notice tone="warning"><Link href="/admin/payments?view=refund_due" className="font-bold underline">{overview.refunds} {overview.refunds === 1 ? "payment needs" : "payments need"} a refund</Link></Notice>}
+      {staff.role === "super_admin" && settings.badges.paidEnabled && !isPaystackReady() && !settings.badges.transferInstructions && <Notice tone="warning">The badge is on sale, but nobody can pay yet. Add your Paystack key or bank transfer instructions. <Link href="/admin/settings" className="font-bold underline">Open settings</Link></Notice>}
 
-      <section
-        aria-label="Platform totals"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {metrics.map(({ label, value, detail }) => (
-          <article
-            key={label}
-            className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs"
-          >
-            <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">{label}</p>
-            <p className="mt-3 text-3xl font-extrabold tracking-tight text-[#0B1B3D]">
-              {value.toLocaleString()}
-            </p>
-            <p className="mt-2 text-xs leading-5 text-[#64748B]">
-              {detail}
-            </p>
-          </article>
+      <section aria-label="Waiting for a decision" className="grid overflow-hidden rounded-xl bg-[#0B1B3D] text-white lg:grid-cols-3">
+        {queues.map((queue, index) => (
+          <div key={queue.label} className={`flex flex-col p-5 ${index ? "border-t border-white/10 lg:border-l lg:border-t-0" : ""}`}>
+            <Link href={queue.href} className="group flex items-end justify-between gap-3">
+              <span><span className={`block text-4xl font-extrabold leading-none tabular-nums ${queue.total ? "text-[#F5B83D]" : "text-[#5D719E]"}`}>{queue.total}</span><span className="mt-2 block text-sm font-semibold text-[#C7D3EE] group-hover:text-white">{queue.label}</span></span>
+              <ChevronRight size={18} aria-hidden="true" className="mb-0.5 text-[#8FA3CC] group-hover:text-white" />
+            </Link>
+            <ul className="mt-4 space-y-0.5">
+              {queue.next.map((item) => (
+                <li key={item.href}><Link href={item.href} className="-mx-2 flex items-baseline justify-between gap-3 rounded-md px-2 py-1.5 text-[13px] hover:bg-white/10"><span className="truncate font-semibold">{item.title}</span><span className={`shrink-0 text-xs ${item.late ? "font-semibold text-[#FFB4A8]" : "text-[#8FA3CC]"}`}>{item.detail}</span></Link></li>
+              ))}
+              {!queue.next.length && <li className="py-1.5 text-[13px] text-[#8FA3CC]">Nothing waiting</li>}
+            </ul>
+          </div>
         ))}
       </section>
 
-      <section className="rounded-2xl border border-blue-100 bg-[#F2F6FE] p-6 text-[#0B1B3D]">
-        <h2 className="font-bold text-[#0B1B3D]">Staff access is restricted</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#64748B]">
-          Only staff members with verified roles can view and manage platform data.
-        </p>
+      <section aria-label="Totals" className="grid grid-cols-2 rounded-xl border border-[#E2E8F0] bg-white lg:grid-cols-4">
+        {totals.map((item, index) => (
+          <Link key={item.label} href={item.href} className={`group border-[#E2E8F0] p-5 ${index % 2 ? "border-l" : ""} ${index > 1 ? "border-t lg:border-t-0" : ""} ${index === 2 ? "lg:border-l" : ""}`}>
+            <p className="text-sm text-[#64748B] group-hover:text-[#1746D1]">{item.label}</p>
+            <p className="mt-1.5 text-[26px] font-extrabold leading-none tracking-tight text-[#0B1B3D]">{item.value.toLocaleString("en")}</p>
+            {item.detail && <p className="mt-2 text-xs text-[#64748B]">{item.detail}</p>}
+          </Link>
+        ))}
       </section>
 
-      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-bold text-[#0B1B3D]">WhatJobs FeedAPI</h2>
-          {whatjobsProviderRow ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-              Active
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
-              Not configured
-            </span>
-          )}
-        </div>
-        <p className="text-sm leading-6 text-[#64748B] mb-4">
-          Jobs are synced from the WhatJobs FeedAPI and appear in public job
-          listings. Applications redirect to WhatJobs with tracking parameters.
-        </p>
-        <div className="flex gap-3">
-          {whatjobsProviderRow ? (
-            <>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                Last synced
-              </p>
-              <p className="text-sm text-[#0B1B3D]">
-                {whatjobsProviderRow.lastSyncedAt
-                  ? new Date(whatjobsProviderRow.lastSyncedAt).toLocaleDateString()
-                  : "Never"}
-              </p>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#64748B] ml-4">
-                Sync frequency
-              </p>
-              <p className="text-sm text-[#0B1B3D]">
-                Every {whatjobsProviderRow.syncFrequencyHours} hours
-              </p>
-            </>
-          ) : (
-            <p className="text-sm text-[#64748B]">
-              Set WHATJOBS_PUBLISHER_ID_CA and other country-specific
-              environment variables to enable.
-            </p>
-          )}
-        </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="New users"><DailyBars days={overview.signups} noun={["sign-up", "sign-ups"]} /></Panel>
+        <Panel title="Applications sent"><DailyBars days={overview.applied} noun={["application", "applications"]} /></Panel>
+      </div>
 
-        <section className="mt-8">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-[#64748B] mb-3">
-            Country Publisher Configuration
-          </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                  <th className="pb-3">Country</th>
-                  <th className="pb-3">Code</th>
-                  <th className="pb-3">Publisher ID</th>
-                  <th className="pb-3">Configured</th>
-                  <th className="pb-3">Enabled</th>
-                  <th className="pb-3">Jobs Synced</th>
-                </tr>
-              </thead>
-              <tbody>
-                {countryConfigs.map(cfg => (
-                  <tr
-                    key={cfg.countryCode}
-                    className="border-b border-[#F2F4F8] text-sm"
-                  >
-                    <td className="py-3 text-[#0B1B3D] font-medium">
-                      {cfg.countryName}
-                    </td>
-                    <td className="py-3 text-[#64748B]">{cfg.countryCode}</td>
-                    <td className="py-3 text-[#64748B]">
-                      {formattedPublisherId(cfg.publisherId)}
-                    </td>
-                    <td className="py-3">
-                      {cfg.isConfigured ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                          Yes
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
-                          No
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3">
-                      {cfg.isEnabled ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                          Yes
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">
-                          No
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 text-[#64748B]">{cfg.jobCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {countryConfigs.length === 0 && (
-            <p className="text-sm text-[#64748B]">No active countries found.</p>
-          )}
-          {countryConfigs.some(c => !c.isConfigured) && (
-            <p className="mt-3 text-xs text-[#B45309]">
-              Some countries do not have a WhatJobs publisher ID configured.
-              Set the corresponding WHATJOBS_PUBLISHER_ID_&lt;country-code&gt; environment
-              variable for each country you want to support.
-            </p>
-          )}
-        </section>
-      </section>
-    </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <Panel title="Latest staff activity" flush action={<Link href="/admin/activity" className="text-[13px] font-semibold text-[#1746D1] hover:underline">See all</Link>}><ActivityList rows={activity} /></Panel>
+        <Panel title="Where applications are now">
+          <ul className="space-y-4">
+            {stageTotals.map((stage) => (
+              <li key={stage.label}>
+                <div className="flex justify-between text-sm"><span className="text-[#475569]">{stage.label}</span><span className="font-bold tabular-nums text-[#0B1B3D]">{stage.value.toLocaleString("en")}</span></div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded bg-slate-100"><div className={`h-full rounded ${stage.label === "Closed" ? "bg-[#94A3B8]" : "bg-[#1746D1] dark:bg-[#5C8BFF]"}`} style={{ width: `${(stage.value / most) * 100}%` }} /></div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+    </>
   );
 }

@@ -9,6 +9,8 @@ import {
   parsePage,
   DEFAULT_PAGE_SIZE,
 } from "@/src/lib/pagination";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { getVerifiedAccountIds } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import {
   applications,
@@ -94,6 +96,8 @@ export default async function RecruiterPipelinePage({
 
   const backUrl = `/recruiter/pipeline?page=${page}${shortlistedOnly ? "&stage=shortlisted" : ""}`;
 
+  const verified = await getVerifiedAccountIds(applicationRows.map((row) => row.candidateId));
+
   // Generate profile picture URLs for all applications
   const applicationsWithUrls = await Promise.all(
     applicationRows.map(async (application) => {
@@ -178,6 +182,7 @@ export default async function RecruiterPipelinePage({
                           >
                             <Avatar src={profilePictureUrl} name={application.candidateName || undefined} size="xs" />
                             {application.candidateName || "Candidate"}
+                            {verified.has(application.candidateId) && <VerifiedBadge />}
                           </Link>
 
                           <Link

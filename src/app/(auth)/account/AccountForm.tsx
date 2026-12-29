@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, X } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { ACCOUNT_SUSPENDED_MESSAGE } from "../../../lib/auth/account-suspended";
 import {
   normalizeRegistrationPhone,
   REGISTRATION_COUNTRIES,
@@ -56,7 +57,9 @@ export default function AccountForm({
   const visibleError =
     error ||
     (authError && authError !== "google_account_unlinked"
-      ? "Account not found, Tap 'Create an account'"
+      ? authError === "account_suspended"
+        ? ACCOUNT_SUSPENDED_MESSAGE
+        : "Account not found, Tap 'Create an account'"
       : "");
 
   async function getApiError(response: Response) {
@@ -240,7 +243,7 @@ export default function AccountForm({
       )}
 
       {/* Google Authentication Button — sign-in only */}
-      {!isAdminLogin && mode === "sign-in" && (
+      {mode === "sign-in" && (
         <div className={`mt-6${isLanding ? " hero-auth-action-row" : ""}`}>
           <button
             type="button"
@@ -272,7 +275,7 @@ export default function AccountForm({
       )}
 
       {/* OR Divider */}
-      {!isAdminLogin && mode === "sign-in" && (
+      {mode === "sign-in" && (
         <div className="relative my-6 text-center">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-slate-200" />

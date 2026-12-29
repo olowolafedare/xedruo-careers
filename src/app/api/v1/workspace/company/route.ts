@@ -6,6 +6,8 @@ import {
   companies,
   companyMemberships,
 } from "@/src/lib/db/schema";
+import { writeAudit } from "@/src/lib/admin/audit";
+import { getVerifiedCompanyIds } from "@/src/lib/badges/store";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
@@ -106,6 +108,8 @@ export const PATCH = withCentralAuthErrors(async function PATCH(request: NextReq
       );
     }
 
+    const [before] = await db.select({ name: companies.name }).from(companies).where(eq(companies.id, companyId)).limit(1);
+
     const [updatedCompany] = await db
       .update(companies)
       .set({
@@ -122,6 +126,11 @@ export const PATCH = withCentralAuthErrors(async function PATCH(request: NextReq
         { error: "Company not found" },
         { status: 404 },
       );
+    }
+
+    // The badge vouches for a name, so staff need to see when that name changes.
+    if (before && before.name !== name && (await getVerifiedCompanyIds([companyId])).size) {
+      await writeAudit({ actorAccountId: auth.account.id, action: "company.renamed", entityType: "company", entityId: companyId, details: { was: before.name, name } }).catch((error) => console.error("Company rename was not logged:", error));
     }
 
     return NextResponse.json({

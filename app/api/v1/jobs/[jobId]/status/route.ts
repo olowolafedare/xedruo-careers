@@ -9,6 +9,7 @@ import {
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
+import { checkJobPublishing } from "@/src/lib/admin/job-gate";
 import {
   missingForPublishing,
   publicationDates,
@@ -104,13 +105,19 @@ export const PATCH = withCentralAuthErrors(async function PATCH(
       );
     }
 
+    const gate = nextStatus === "published" ? await checkJobPublishing(job.id, job.companyId) : null;
+    if (gate?.error) {
+      return NextResponse.json({ error: gate.error }, { status: 403 });
+    }
+    const savedStatus = gate?.status ?? (nextStatus as JobStatus);
+
     await db
       .update(jobs)
       .set({
-        status: nextStatus as JobStatus,
+        status: savedStatus,
         updatedBy: auth.account.id,
         updatedAt: new Date(),
-        ...(nextStatus === "published"
+        ...(savedStatus === "published"
           ? publicationDates()
           : {}),
       })
@@ -118,7 +125,7 @@ export const PATCH = withCentralAuthErrors(async function PATCH(
 
     return NextResponse.json({
       success: true,
-      message: "Job status updated",
+      message: savedStatus === "pending_review" ? "Sent to Xedruo for review" : "Job status updated",
     });
   } catch (error) {
     if (error instanceof CentralAuthError) throw error;

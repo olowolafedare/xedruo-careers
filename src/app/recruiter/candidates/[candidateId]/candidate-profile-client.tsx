@@ -27,12 +27,14 @@ import {
   Trash2,
   Edit,
 } from "lucide-react";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { Avatar } from "@/src/components/shared/avatar";
 
 interface CandidateProfile {
   id: string;
   accountId: string;
   fullName: string | null;
+  verified?: boolean;
   phone: string | null;
   country: string | null;
   state: string | null;
@@ -355,7 +357,7 @@ export default function CandidateProfileClient({
             <div className="flex items-center gap-4">
               <Avatar src={profilePictureUrl} name={profile.fullName || undefined} size="xl" />
               <div className="min-w-0">
-                <h1 className="text-2xl font-bold text-[#0B1B3D] truncate">{profile.fullName || "Candidate"}</h1>
+                <h1 className="text-2xl font-bold text-[#0B1B3D] truncate">{profile.fullName || "Candidate"}{profile.verified && <VerifiedBadge size="md" className="ml-1.5" />}</h1>
                 {isPrivate && (
                   <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-700">
                     <Eye size={12} /> Private profile

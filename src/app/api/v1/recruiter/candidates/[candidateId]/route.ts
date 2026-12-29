@@ -22,6 +22,7 @@ import {
   accounts,
   recruiterProfiles,
 } from "@/src/lib/db/schema";
+import { getVerifiedAccountIds } from "@/src/lib/badges/store";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
@@ -312,9 +313,11 @@ export const GET = withCentralAuthErrors(async function GET(
 
     // A private profile is still a valid page for the recruiter who owns the
     // application, but the candidate's profile details stay hidden.
+    const verified = (await getVerifiedAccountIds([candidateId])).has(candidateId);
     const visibleProfile = isPrivateProfile
       ? {
           ...profile,
+          verified,
           phone: null,
           contactEmail: null,
           country: null,
@@ -328,7 +331,7 @@ export const GET = withCentralAuthErrors(async function GET(
           workplacePreference: null,
           searchTiming: null,
         }
-      : profile;
+      : { ...profile, verified };
 
     const profileSections = isPrivateProfile
       ? null

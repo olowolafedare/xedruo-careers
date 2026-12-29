@@ -14,6 +14,7 @@ import {
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
+import { getVerifiedAccountIds } from "@/src/lib/badges/store";
 import { createProfilePictureUrl } from "@/src/lib/storage/r2";
 
 async function resolveNames(db: ReturnType<typeof getDb>, accountIds: string[]): Promise<Map<string, string | null>> {
@@ -210,6 +211,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
         }
       }
 
+      const verified = await getVerifiedAccountIds(messageRows.map((row) => row.candidateAccountId));
       const contactMap = new Map<string, { applicationId: string; jobTitle: string; accountId: string; name: string | null; email: string | null; profilePictureUrl: string | null }>();
       for (const msg of messageRows) {
         const candidateId = msg.candidateAccountId;
@@ -253,6 +255,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           createdAt: m.createdAt,
           jobTitle: m.jobTitle,
           candidateName: nameMap.get(m.candidateAccountId) ?? null,
+          candidateVerified: verified.has(m.candidateAccountId),
           isOwnMessage: m.senderAccountId === auth.account.id,
           senderName: nameMap.get(m.senderAccountId) ?? null,
           senderProfilePictureUrl: senderPictureUrls.get(m.senderAccountId) ?? null,

@@ -5,6 +5,7 @@ import {
   CentralAuthError,
 } from "../../../../../../../lib/auth/central-auth";
 import { ensureLocalAccount } from "../../../../../../../lib/auth/account-store";
+import { isAccountSuspended } from "../../../../../../../lib/auth/account-suspended";
 import { createSession } from "../../../../../../../lib/auth/session-store";
 import {
   APPLICATION_GOOGLE_LOGIN_COOKIE,
@@ -73,6 +74,9 @@ export async function GET(request: NextRequest) {
 
     return clearPendingCookie(redirectTo(destination));
   } catch (error) {
+    if (isAccountSuspended(error)) {
+      return clearPendingCookie(redirectTo("/account?auth_error=account_suspended"));
+    }
     if (error instanceof CentralAuthError) {
       console.warn("HIREUO application Google callback rejected by Central Auth:", {
         status: error.status,

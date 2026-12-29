@@ -6,6 +6,7 @@ import {
   companyMemberships,
   jobs,
 } from "@/src/lib/db/schema";
+import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
 import {
@@ -57,6 +58,7 @@ interface ProviderJobResult {
     id: string;
     name: string;
     slug: string;
+    verified?: boolean;
   };
   provider_id: string | null;
   external_job_url: string | null;
@@ -270,6 +272,7 @@ export async function GET(request: NextRequest) {
           provider_id: jobs.providerId,
           external_job_url: jobs.originalJobUrl,
           application_url: jobs.applicationUrl,
+          badge_company_id: jobBadgeCompanyId,
           company: {
             id: companies.id,
             name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
@@ -287,9 +290,11 @@ export async function GET(request: NextRequest) {
     const dbTotal = totalResult[0]?.total ?? 0;
 
     // Map DB rows to provider job result shape
-    const dbJobs: ProviderJobResult[] = dbJobRows.map((row) =>
-      mapDbJobToProviderJobResult(row, null),
-    );
+    const verified = await getVerifiedCompanyIds(dbJobRows.map((row) => row.badge_company_id));
+    const dbJobs: ProviderJobResult[] = dbJobRows.map(({ badge_company_id, ...row }) => {
+      const job = mapDbJobToProviderJobResult(row, null);
+      return { ...job, company: { ...job.company, verified: badge_company_id !== null && verified.has(badge_company_id) } };
+    });
 
     // Fetch live WhatJobs results when country filter is applied
     let liveJobs: ProviderJobResult[] = [];

@@ -3,6 +3,8 @@ import { and, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
 import { AlertTriangle, ArrowRight, BriefcaseBusiness, MapPin, Search } from "lucide-react";
 
 import BrandLogo from "@/src/components/shared/brand-logo";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import { JobDataCredit } from "@/src/features/jobs/components/job-data-credit";
 import { companies, countries, jobs, jobProviderMappings } from "@/src/lib/db/schema";
@@ -148,6 +150,7 @@ export default async function JobsPage({
     workplace_type: string;
     created_at: Date;
     company_name: string;
+    badge_company_id: string | null;
     source_country?: string | null;
     source_provider?: string | null;
   }[] = [];
@@ -166,6 +169,7 @@ export default async function JobsPage({
         workplace_type: jobs.workplaceType,
         created_at: jobs.createdAt,
         company_name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
+        badge_company_id: jobBadgeCompanyId,
         source_country: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
         source_provider: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceProvider'`,
       })
@@ -182,6 +186,8 @@ export default async function JobsPage({
     console.error("Public jobs query failed:", err);
     error = true;
   }
+
+  const verified = await getVerifiedCompanyIds(results.map((job) => job.badge_company_id));
 
   // Build country options for the selector
   const countryOptions = allCountries.map((c) => ({
@@ -419,8 +425,9 @@ export default async function JobsPage({
                   </span>
 
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold uppercase tracking-wide text-[#94A3B8]">
-                      {job.company_name}
+                    <p className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-[#94A3B8]">
+                      <span className="truncate">{job.company_name}</span>
+                      {job.badge_company_id && verified.has(job.badge_company_id) && <VerifiedBadge />}
                     </p>
                     <p className="mt-0.5 truncate text-[11px] font-medium text-[#94A3B8]">
                       {formatJobLocation(job)}

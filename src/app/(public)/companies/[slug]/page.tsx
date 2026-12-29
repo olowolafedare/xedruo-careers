@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { and, desc, eq } from "drizzle-orm";
 
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { getVerifiedCompanyIds } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import { companies, jobs } from "@/src/lib/db/schema";
 import { formatEmploymentType, formatJobLocation } from "@/src/lib/hireuo-jobs";
@@ -30,12 +32,14 @@ export default async function CompanyPage({
       description: companies.description,
       website: companies.website,
       slug: companies.slug,
+      status: companies.verificationStatus,
     })
     .from(companies)
     .where(eq(companies.slug, slug))
     .limit(1);
 
-  if (!company) notFound();
+  if (!company || company.status === "suspended" || company.status === "rejected") notFound();
+  const isVerified = (await getVerifiedCompanyIds([company.id])).has(company.id);
 
   const companyJobs = await db
     .select({
@@ -99,7 +103,7 @@ export default async function CompanyPage({
               <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">
                 Company profile
               </p>
-              <h1 className="mt-1 text-2xl font-extrabold text-[#0B1B3D] sm:text-3xl">{company.name}</h1>
+              <h1 className="mt-1 text-2xl font-extrabold text-[#0B1B3D] sm:text-3xl">{company.name}{isVerified && <VerifiedBadge size="lg" className="ml-2" />}</h1>
             </div>
           </div>
 

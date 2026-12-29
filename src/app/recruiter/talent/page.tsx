@@ -1,5 +1,7 @@
 import { and, eq, ilike, or } from "drizzle-orm";
 
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { getVerifiedAccountIds } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import { candidateProfiles } from "@/src/lib/db/schema";
 import { requireRecruiter } from "../_lib/context";
@@ -35,6 +37,7 @@ export default async function RecruiterTalentPage({
 
   const candidates = await getDb()
     .select({
+      accountId: candidateProfiles.accountId,
       fullName: candidateProfiles.fullName,
       country: candidateProfiles.country,
       state: candidateProfiles.state,
@@ -44,6 +47,7 @@ export default async function RecruiterTalentPage({
     .where(and(...conditions))
     .orderBy(candidateProfiles.fullName)
     .limit(100);
+  const verified = await getVerifiedAccountIds(candidates.map((candidate) => candidate.accountId));
 
   return (
     <div className="space-y-7">
@@ -94,12 +98,12 @@ export default async function RecruiterTalentPage({
 
       <section className="space-y-3" aria-label="Discoverable candidates">
         {candidates.length ? (
-          candidates.map((candidate, index) => (
+          candidates.map((candidate) => (
             <article
-              key={`${candidate.fullName ?? "candidate"}-${index}`}
+              key={candidate.accountId}
               className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs transition hover:border-blue-200"
             >
-              <h2 className="font-bold text-[#0B1B3D]">{candidate.fullName || "Candidate"}</h2>
+              <h2 className="font-bold text-[#0B1B3D]">{candidate.fullName || "Candidate"}{verified.has(candidate.accountId) && <VerifiedBadge className="ml-1" />}</h2>
               <p className="mt-1 text-sm text-[#64748B]">
                 {[candidate.state, candidate.country].filter(Boolean).join(", ") ||
                   "Location not provided"}

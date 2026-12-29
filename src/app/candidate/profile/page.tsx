@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ProfileProgress } from "@/src/components/candidate/profile-progress";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { Avatar } from "@/src/components/shared/avatar";
 import { getProfileCompletion, type ProfileTab } from "@/src/lib/candidate/profile-completion";
 import {
@@ -96,6 +97,7 @@ const EMPTY_PROFILE: ProfileLike = {
 export default function CandidateProfilePage() {
   const [candidate, setCandidate] = useState<ProfileLike | null>(null);
   const [email, setEmail] = useState("");
+  const [isVerified, setIsVerified] = useState(false);
   const [sections, setSections] = useState<SectionsMap>(EMPTY_SECTIONS);
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [resumeUrl, setResumeUrl] = useState("");
@@ -182,6 +184,7 @@ export default function CandidateProfilePage() {
         }
 
         setEmail(profileData.email ?? "");
+        setIsVerified(profileData.verified === true);
         setCandidate(profileData.profile ?? null);
 
         if (sectionsResponse.ok) {
@@ -558,12 +561,18 @@ export default function CandidateProfilePage() {
               <div className="min-w-0 flex-1">
                 <h2 className="text-xl font-bold text-[#0B1B3D]">
                   {fullName || "Your profile"}
+                  {isVerified && <VerifiedBadge size="md" className="ml-1.5" />}
                 </h2>
                 {candidate?.headline ? (
                   <p className="mt-0.5 text-sm font-semibold text-[#1746D1]">
                     {candidate.headline}
                   </p>
                 ) : null}
+                {!isVerified && (
+                  <Link href="/candidate/verification" className="mt-1 inline-block text-sm font-semibold text-[#1746D1] hover:underline">
+                    Get the blue badge
+                  </Link>
+                )}
                 <p className="mt-1 text-sm text-[#64748B]">
                   {sectionTotals} profile entr{sectionTotals === 1 ? "y" : "ies"} across
                   experience, education, skills, and more

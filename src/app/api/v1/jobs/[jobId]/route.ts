@@ -13,6 +13,7 @@ import {
   publicationDates,
   toDraftValues,
 } from "@/src/features/jobs/schemas/job-schema";
+import { checkJobPublishing } from "@/src/lib/admin/job-gate";
 import { invalidateCompatibility } from "@/src/lib/ai/job-matching-service";
 import { setJobCategory } from "@/src/lib/job-categories-store";
 
@@ -81,10 +82,15 @@ export const PUT = withCentralAuthErrors(async function PUT(
       );
     }
 
+    const gate = publish ? await checkJobPublishing(jobId, companyId) : null;
+    if (gate?.error) return NextResponse.json({ error: gate.error }, { status: 403 });
+    const live = gate?.status === "published";
+
     const saved = {
       ...(publish ? parsed : toDraftValues(parsed)),
       updatedBy: current.account.id,
-      ...(publish ? { status: "published" as const, ...publicationDates() } : {}),
+      ...(live ? { status: "published" as const, ...publicationDates() } : {}),
+      ...(publish && !live ? { status: "pending_review" as const } : {}),
     };
     const slug = createJobSlug(saved.title);
 

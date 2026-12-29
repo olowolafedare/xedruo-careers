@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { centralAuthGoogleExchange, centralAuthMe, CentralAuthError } from "../../../../../../lib/auth/central-auth";
 import { ensureLocalAccount } from "../../../../../../lib/auth/account-store";
+import { isAccountSuspended } from "../../../../../../lib/auth/account-suspended";
 import { createSession } from "../../../../../../lib/auth/session-store";
 import { completeGoogleLink } from "../../../../../../lib/auth/registration-flow";
 import { getHireuoOrigin, openRegistration, REGISTRATION_COOKIE, REGISTRATION_COOKIE_PATH } from "../../../../../../lib/auth/registration-cookie";
@@ -52,6 +53,7 @@ export async function GET(request: NextRequest) {
 
     return redirectTo(destination, true);
   } catch (error) {
+    if (isAccountSuspended(error)) return redirectTo("/account?auth_error=account_suspended", true);
     if (error instanceof CentralAuthError) {
       console.warn("HIREUO Google callback rejected by Central Auth:", { stage, status: error.status });
     } else {

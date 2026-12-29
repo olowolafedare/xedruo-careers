@@ -9,6 +9,8 @@ import {
   parsePage,
   DEFAULT_PAGE_SIZE,
 } from "@/src/lib/pagination";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { getVerifiedAccountIds } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import {
   applications,
@@ -75,6 +77,8 @@ export default async function RecruiterApplicantsPage({
 
   const backUrl = `/recruiter/applicants?page=${page}`;
 
+  const verified = await getVerifiedAccountIds(applicantRows.map((row) => row.candidateId));
+
   // Generate profile picture URLs
   const applicantsWithUrls = await Promise.all(
     applicantRows.map(async (application) => {
@@ -128,6 +132,7 @@ export default async function RecruiterApplicantsPage({
                       <Link href={profileUrl} className="text-sm font-bold text-[#0B1B3D] hover:text-[#1746D1] transition">
                         {fullName || "Candidate"}
                       </Link>
+                      {verified.has(candidateId) && <VerifiedBadge className="ml-1" />}
                       <p className="text-xs text-[#94A3B8]">Candidate</p>
                     </div>
                   </div>

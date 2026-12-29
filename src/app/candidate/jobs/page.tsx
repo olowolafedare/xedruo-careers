@@ -3,6 +3,8 @@ import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sq
 import { BriefcaseBusiness, MapPin } from "lucide-react";
 
 import { requireUser } from "@/src/lib/auth/require-user";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import {
   applications,
@@ -179,13 +181,14 @@ export default async function CandidateJobsPage({
       .map(({ id }) => id);
   }
 
-  const pageQuery = db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, requirements: jobs.requirements, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, sourceProvider: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceProvider'`, providerId: jobs.providerId })
+  const pageQuery = db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, requirements: jobs.requirements, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, badgeCompanyId: jobBadgeCompanyId, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, sourceProvider: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceProvider'`, providerId: jobs.providerId })
     .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).leftJoin(jobProviderMappings, and(eq(jobProviderMappings.providerId, jobs.providerId), eq(jobProviderMappings.externalJobId, jobs.externalJobId)));
   const results = rankedIds
     ? rankedIds.length ? await pageQuery.where(inArray(jobs.id, rankedIds)) : []
     : await pageQuery.where(and(...conditions)).orderBy(...order).limit(PAGE_SIZE).offset(offset);
 
   const resultIds = results.map((job) => job.id);
+  const verified = await getVerifiedCompanyIds(results.map((job) => job.badgeCompanyId));
   const matchByJob = new Map<string, number>();
   if (getEstimate && profileForMatch) {
     const aiScores = await readSavedScores(account.id, resultIds);
@@ -261,7 +264,7 @@ export default async function CandidateJobsPage({
                       <div className="min-w-0">
                         <h2 className="text-lg font-bold text-[#0B1B3D] hover:text-[#1746D1]">{job.title}</h2>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium text-[#64748B]">{job.companyName}</p>
+                          <p className="text-sm font-medium text-[#64748B]">{job.companyName}{job.badgeCompanyId && verified.has(job.badgeCompanyId) && <VerifiedBadge className="ml-1" />}</p>
                           {matchByJob.has(job.id) && <CompatibilityBadge score={matchByJob.get(job.id)!} />}
                         </div>
                       </div>

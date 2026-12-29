@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 
 import { getDb } from "../../../../../lib/db";
 import { candidateProfiles } from "../../../../../lib/db/schema";
+import { noteVerifiedRename } from "@/src/lib/badges/rename";
+import { getVerifiedAccountIds } from "@/src/lib/badges/store";
 import { requireApiUser } from "../../../../../lib/auth/require-api-user";
 import { CentralAuthError } from "../../../../../lib/auth/central-auth";
 import { invalidateCompatibility } from "@/src/lib/ai/job-matching-service";
@@ -31,6 +33,7 @@ export const GET = withCentralAuthErrors(async function GET() {
     return NextResponse.json({
       success: true,
       profile: profile ?? null,
+      verified: (await getVerifiedAccountIds([auth.account.id])).size > 0,
       email: auth.user.email ?? auth.account.email ?? null,
     });
   } catch (error) {
@@ -142,6 +145,7 @@ export const PUT = withCentralAuthErrors(async function PUT(request: NextRequest
 
     const now = new Date();
     const db = getDb();
+    await noteVerifiedRename(auth.account.id, fullName);
 
     const [profile] = await db
       .insert(candidateProfiles)
@@ -322,6 +326,7 @@ export const PATCH = withCentralAuthErrors(async function PATCH(request: NextReq
 
     const now = new Date();
     const db = getDb();
+    await noteVerifiedRename(auth.account.id, patch.fullName);
 
     let [profile] = await db
       .insert(candidateProfiles)
