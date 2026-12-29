@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import {
   centralAuthMe,
@@ -29,6 +30,8 @@ async function refreshSession(session: {
 }
 
 export async function requireUser(returnTo = "/start") {
+    // Session checks compare against the clock, so they only make sense at request time.
+    await connection();
     const redirectToAccount = (): never => {
     redirect("/account?next=" + encodeURIComponent(returnTo));
     };

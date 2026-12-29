@@ -14,6 +14,8 @@ const FIXED_DESTINATIONS = new Set([
   "/candidate/saved-jobs",
   "/candidate/notifications",
   "/candidate/messages",
+  "/candidate/verification",
+  "/recruiter/verification",
   "/recruiter/messages",
   "/jobs",
 ]);

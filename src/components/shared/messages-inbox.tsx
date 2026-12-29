@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { Avatar } from "@/src/components/shared/avatar";
 
 type Contact = { applicationId: string; jobTitle: string; accountId: string; name?: string | null; profilePictureUrl?: string | null };
@@ -15,6 +16,7 @@ type Message = {
   createdAt: string;
   jobTitle: string;
   candidateName?: string | null;
+  candidateVerified?: boolean;
   isOwnMessage: boolean;
   senderName?: string | null;
   senderProfilePictureUrl?: string | null;
@@ -125,7 +127,7 @@ export function MessagesInbox({ audience }: { audience: "candidate" | "employer"
         return (
           <section key={key} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="border-b border-slate-100 bg-slate-50 px-5 py-4">
-              <h2 className="font-semibold">{audience === "employer" && latest.candidateName ? `${latest.candidateName} · ` : ""}{latest.jobTitle}</h2>
+              <h2 className="font-semibold">{audience === "employer" && latest.candidateName ? <>{latest.candidateName}{latest.candidateVerified && <VerifiedBadge className="ml-1" />} · </> : ""}{latest.jobTitle}</h2>
               <p className="mt-1 text-xs text-slate-500">Application conversation · {messages.length} message{messages.length === 1 ? "" : "s"}</p>
             </div>
             <div className="space-y-3 p-5">

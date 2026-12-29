@@ -66,6 +66,8 @@ export function JobStatus({
           className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold capitalize outline-none transition focus:ring-2 focus:ring-blue-100 ${statusClass}`}
         >
           <option value="draft">Draft</option>
+          {status === "pending_review" && <option value="pending_review">In review</option>}
+          {status === "archived" && <option value="archived">Taken down</option>}
           <option value="published">Published</option>
           <option value="paused">Paused</option>
           <option value="closed">Closed</option>

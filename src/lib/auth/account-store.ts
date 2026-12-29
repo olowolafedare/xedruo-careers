@@ -2,6 +2,8 @@ import "server-only";
 
 import { getDb } from "../db";
 import { accounts } from "../db/schema";
+import { getActiveHold } from "../admin/holds";
+import { AccountSuspendedError } from "./account-suspended";
 
 type CentralIdentity = {
   id: string;
@@ -34,6 +36,9 @@ export async function ensureLocalAccount(identity: CentralIdentity) {
   if (!account) {
     throw new Error("Unable to provision HIREUO account");
   }
+
+  // Every way of signing in comes through here before a session is made.
+  if (await getActiveHold("account", account.id)) throw new AccountSuspendedError();
 
   return account;
 }

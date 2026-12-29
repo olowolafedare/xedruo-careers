@@ -63,6 +63,7 @@ const mocks = {
   "@/src/lib/auth/central-auth-response": { withCentralAuthErrors: (handler) => handler },
   "@/src/features/jobs/schemas/job-schema": schema,
   "@/src/lib/ai/job-matching-service": { invalidateCompatibility: async () => 0 },
+  "@/src/lib/admin/job-gate": { checkJobPublishing: async () => state.gate ?? { status: "published" } },
   "@/src/lib/job-categories-store": {
     setJobCategory: async (jobId, categoryId) => {
       if (state.categoryFails) throw new Error("database unavailable");

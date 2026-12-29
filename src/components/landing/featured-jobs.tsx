@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import {
   formatEmploymentType,
   formatJobLocation,
@@ -31,6 +32,7 @@ type FeaturedJob = {
     id: string;
     name: string;
     slug: string;
+    verified?: boolean;
   } | null;
 };
 
@@ -242,8 +244,9 @@ export default function FeaturedJobs() {
                 {companyName.charAt(0).toUpperCase()}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-[#0B1B3D]">
-                  {companyName}
+                <p className="flex items-center gap-1 text-sm font-bold text-[#0B1B3D]">
+                  <span className="truncate">{companyName}</span>
+                  {job.company?.verified && <VerifiedBadge />}
                 </p>
                 <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#94A3B8]">
                   {postedLabel(job.created_at)}

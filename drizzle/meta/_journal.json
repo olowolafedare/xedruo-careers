@@ -113,6 +113,13 @@
       "when": 1797947696470,
       "tag": "0015_safe_forgotten_one",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798526362769,
+      "tag": "0016_admin_and_badges",
+      "breakpoints": true
     }
   ]
 }

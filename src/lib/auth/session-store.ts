@@ -6,6 +6,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 
 import { getDb } from "../db";
 import { accounts, sessions } from "../db/schema";
+import { getActiveHold } from "../admin/holds";
 import { deriveSessionCookieToken, encryptToken, decryptToken } from "./token-crypto";
 
 const COOKIE_NAME = "hireuo_session";
@@ -149,6 +150,8 @@ export async function getCurrentSession() {
     .limit(1);
 
   if (!result) return null;
+  // Suspending someone ends their sessions. This also stops one made at the same moment.
+  if (await getActiveHold("account", result.account.id)) return null;
 
   await db
     .update(sessions)

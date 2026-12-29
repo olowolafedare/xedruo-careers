@@ -1255,3 +1255,157 @@ export const hireuoJobCompatibility = pgTable(
     check("hireuo_job_compatibility_confidence_range", sql`${table.confidence} IS NULL OR ${table.confidence} BETWEEN 0 AND 100`),
   ],
 );
+
+/* ---------------------------------------------------------------
+   Admin control panel and verification badges
+   Statuses are text with a check, so adding one later needs no enum change.
+   --------------------------------------------------------------- */
+
+/** An account that may not sign in, or a job that may not be published again. */
+export const adminHolds = pgTable(
+  "hireuo_admin_holds",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    entityType: text("entity_type").$type<"account" | "job">().notNull(),
+    entityId: uuid("entity_id").notNull(),
+    reason: text("reason").notNull(),
+    placedBy: uuid("placed_by").references(() => accounts.id, { onDelete: "set null" }),
+    placedAt: timestamp("placed_at", { withTimezone: true }).notNull().defaultNow(),
+    liftedBy: uuid("lifted_by").references(() => accounts.id, { onDelete: "set null" }),
+    liftedAt: timestamp("lifted_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("hireuo_admin_holds_active_uidx").on(table.entityType, table.entityId).where(sql`${table.liftedAt} IS NULL`),
+    check("hireuo_admin_holds_type_valid", sql`${table.entityType} IN ('account', 'job')`),
+  ],
+);
+
+export const siteSettings = pgTable("hireuo_site_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<Record<string, unknown>>().notNull(),
+  updatedBy: uuid("updated_by").references(() => accounts.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One request for a badge. It belongs to a person (accountId) or a company (companyId). */
+export const badgeApplications = pgTable(
+  "hireuo_badge_applications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    accountId: uuid("account_id").references(() => accounts.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id").references(() => companies.id, { onDelete: "cascade" }),
+    route: text("route").$type<"invited" | "paid">().notNull(),
+    status: text("status").$type<BadgeApplicationStatus>().notNull(),
+    plan: text("plan").$type<BadgePlan>(),
+    legalName: text("legal_name"),
+    registrationNumber: text("registration_number"),
+    address: text("address"),
+    link: text("link"),
+    contactEmail: text("contact_email"),
+    statement: text("statement"),
+    inviteMessage: text("invite_message"),
+    invitedBy: uuid("invited_by").references(() => accounts.id, { onDelete: "set null" }),
+    invitedAt: timestamp("invited_at", { withTimezone: true }),
+    submittedBy: uuid("submitted_by").references(() => accounts.id, { onDelete: "set null" }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    reviewDueAt: timestamp("review_due_at", { withTimezone: true }),
+    reviewedBy: uuid("reviewed_by").references(() => accounts.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    reviewNote: text("review_note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_badge_applications_status_due_idx").on(table.status, table.reviewDueAt),
+    uniqueIndex("hireuo_badge_applications_open_account_uidx").on(table.accountId).where(sql`${table.accountId} IS NOT NULL AND ${table.status} IN ('invited', 'awaiting_payment', 'submitted', 'information_requested')`),
+    uniqueIndex("hireuo_badge_applications_open_company_uidx").on(table.companyId).where(sql`${table.companyId} IS NOT NULL AND ${table.status} IN ('invited', 'awaiting_payment', 'submitted', 'information_requested')`),
+    check("hireuo_badge_applications_one_subject", sql`(${table.accountId} IS NULL) <> (${table.companyId} IS NULL)`),
+    check("hireuo_badge_applications_route_valid", sql`${table.route} IN ('invited', 'paid')`),
+    check("hireuo_badge_applications_status_valid", sql`${table.status} IN ('invited', 'awaiting_payment', 'submitted', 'information_requested', 'approved', 'rejected', 'withdrawn')`),
+    check("hireuo_badge_applications_plan_valid", sql`${table.plan} IS NULL OR ${table.plan} IN ('monthly', 'quarterly', 'half_yearly', 'yearly')`),
+  ],
+);
+
+export const badgeDocuments = pgTable(
+  "hireuo_badge_documents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    applicationId: uuid("application_id").notNull().references(() => badgeApplications.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<BadgeDocumentKind>().notNull(),
+    originalName: text("original_name").notNull(),
+    objectKey: text("object_key").notNull().unique(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_badge_documents_application_idx").on(table.applicationId),
+    check("hireuo_badge_documents_kind_valid", sql`${table.kind} IN ('id_front', 'id_back', 'business_certificate', 'supporting')`),
+  ],
+);
+
+export const badges = pgTable(
+  "hireuo_badges",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    accountId: uuid("account_id").references(() => accounts.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id").references(() => companies.id, { onDelete: "cascade" }),
+    route: text("route").$type<"invited" | "paid" | "granted">().notNull(),
+    plan: text("plan").$type<BadgePlan>(),
+    applicationId: uuid("application_id").references(() => badgeApplications.id, { onDelete: "set null" }),
+    grantedBy: uuid("granted_by").references(() => accounts.id, { onDelete: "set null" }),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Empty for a badge that lasts until someone removes it. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    endedBy: uuid("ended_by").references(() => accounts.id, { onDelete: "set null" }),
+    endedReason: text("ended_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("hireuo_badges_active_account_uidx").on(table.accountId).where(sql`${table.accountId} IS NOT NULL AND ${table.endedAt} IS NULL`),
+    uniqueIndex("hireuo_badges_active_company_uidx").on(table.companyId).where(sql`${table.companyId} IS NOT NULL AND ${table.endedAt} IS NULL`),
+    index("hireuo_badges_expiry_idx").on(table.expiresAt),
+    check("hireuo_badges_one_subject", sql`(${table.accountId} IS NULL) <> (${table.companyId} IS NULL)`),
+    check("hireuo_badges_route_valid", sql`${table.route} IN ('invited', 'paid', 'granted')`),
+  ],
+);
+
+export const badgePayments = pgTable(
+  "hireuo_badge_payments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    applicationId: uuid("application_id").references(() => badgeApplications.id, { onDelete: "set null" }),
+    /** Set when the payment extends a badge instead of paying for a request. */
+    badgeId: uuid("badge_id").references(() => badges.id, { onDelete: "set null" }),
+    payerAccountId: uuid("payer_account_id").references(() => accounts.id, { onDelete: "set null" }),
+    provider: text("provider").$type<"paystack" | "manual">().notNull(),
+    reference: text("reference").notNull().unique(),
+    plan: text("plan").$type<BadgePlan>().notNull(),
+    /** In the smallest unit of the currency, such as kobo. */
+    amount: integer("amount").notNull(),
+    currency: text("currency").notNull(),
+    status: text("status").$type<"pending" | "paid" | "failed" | "refund_due" | "refunded">().notNull().default("pending"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    recordedBy: uuid("recorded_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_badge_payments_application_idx").on(table.applicationId),
+    index("hireuo_badge_payments_status_idx").on(table.status, table.createdAt),
+    check("hireuo_badge_payments_amount_positive", sql`${table.amount} > 0`),
+    check("hireuo_badge_payments_status_valid", sql`${table.status} IN ('pending', 'paid', 'failed', 'refund_due', 'refunded')`),
+  ],
+);
+
+export type BadgePlan = "monthly" | "quarterly" | "half_yearly" | "yearly";
+export type BadgeApplicationStatus =
+  | "invited"
+  | "awaiting_payment"
+  | "submitted"
+  | "information_requested"
+  | "approved"
+  | "rejected"
+  | "withdrawn";
+export type BadgeDocumentKind = "id_front" | "id_back" | "business_certificate" | "supporting";

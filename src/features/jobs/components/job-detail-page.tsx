@@ -13,6 +13,8 @@ import {
   savedJobs,
   countries,
 } from "@/src/lib/db/schema";
+import { VerifiedBadge } from "@/src/components/shared/verified-badge";
+import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
 import { getCurrentSession } from "@/src/lib/auth/session-store";
 import { formatEmploymentType, formatJobPlace, formatSalary, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
@@ -67,6 +69,7 @@ export default async function JobDetailPage({
     provider_id: jobs.providerId,
     remoteEligibleCountries: jobs.remoteEligibleCountries,
     company_name: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`,
+    badge_company_id: jobBadgeCompanyId,
     company_logo: jobs.logoUrl,
     logo_url: jobs.logoUrl,
     country_code: countries.code,
@@ -88,6 +91,7 @@ export default async function JobDetailPage({
   )).limit(1);
 
   if (!job) notFound();
+  const isVerified = (await getVerifiedCompanyIds([job.badge_company_id])).size > 0;
   const current = await getCurrentSession();
   let applied = false;
   let saved = false;
@@ -211,7 +215,7 @@ export default async function JobDetailPage({
               </span>
             )}
             <div className="min-w-0">
-              <p className="break-words font-semibold leading-snug text-[#0B1B3D]">{job.company_name || "Company not disclosed"}</p>
+              <p className="break-words font-semibold leading-snug text-[#0B1B3D]">{job.company_name || "Company not disclosed"}{isVerified && <VerifiedBadge className="ml-1.5" />}</p>
               <p className="mt-0.5 text-[13px] text-[#64748B]">Posted {new Date(job.created_at).toLocaleDateString("en", { dateStyle: "medium" })}</p>
             </div>
           </div>
