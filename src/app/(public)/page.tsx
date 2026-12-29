@@ -26,14 +26,13 @@ const accountHref = "/account?next=%2Fcandidate%2Fdashboard";
 const registrationHref = `${accountHref}&mode=sign-up`;
 
 const categories = [
-  "Technology",
-  "Finance",
-  "Healthcare",
-  "Design",
-  "Marketing",
-  "Engineering",
-  "Sales",
-  "Operations",
+  { name: "Technology", slug: "technology" },
+  { name: "Finance", slug: "finance" },
+  { name: "Healthcare", slug: "healthcare" },
+  { name: "Design", slug: "creative-design" },
+  { name: "Sales and marketing", slug: "sales-marketing" },
+  { name: "Engineering", slug: "engineering" },
+  { name: "Operations", slug: "operations-logistics" },
 ];
 
 const steps = [
@@ -366,13 +365,13 @@ export default function HomePage() {
               <span className="mr-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#94A3B8]">
                 Popular
               </span>
-              {categories.map((category) => (
+              {categories.map(({ name, slug }) => (
                 <Link
-                  key={category}
-                  href={`/jobs?industry=${encodeURIComponent(category)}`}
+                  key={slug}
+                  href={`/jobs/category/${slug}`}
                   className="rounded-full border border-[#E7EEFA] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#475569] transition hover:-translate-y-0.5 hover:border-[#BDD1F5] hover:text-[#1746D1]"
                 >
-                  {category}
+                  {name}
                 </Link>
               ))}
             </div>

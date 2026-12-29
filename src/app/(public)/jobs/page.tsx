@@ -6,9 +6,10 @@ import BrandLogo from "@/src/components/shared/brand-logo";
 import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
+import { BrowseLinks, toLinks } from "@/src/features/jobs/components/job-landing";
+import { getCategoryLinks, getCountryLinks, isOpenJob, placeFilter } from "@/src/lib/seo/job-pages";
 import { JobDataCredit } from "@/src/features/jobs/components/job-data-credit";
 import { companies, countries, jobs, jobProviderMappings } from "@/src/lib/db/schema";
-import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
 
 import {
   formatEmploymentType,
@@ -16,7 +17,6 @@ import {
   formatWorkplaceType,
 } from "@/src/lib/hireuo-jobs";
 
-export const metadata = { title: "Find a job | Xedruo Career" };
 export const instant = false;
 
 const employmentTypes: Record<string, string> = {
@@ -61,7 +61,7 @@ export default async function JobsPage({
   const experience = params.experience ?? "";
   const salaryMin = Number(params.salaryMin);
   const salaryMax = Number(params.salaryMax);
-  const country = params.country ?? "";
+  const country = /^[A-Za-z]{2}$/.test(params.country ?? "") ? params.country!.toUpperCase() : "";
   const hasFilters = Boolean(
     query ||
       location ||
@@ -84,9 +84,10 @@ export default async function JobsPage({
     .where(eq(countries.isActive, true))
     .orderBy(countries.name);
 
-  const configuredCountryCodes = whatjobsConfig.getConfiguredCountries();
-
-  const conditions = [eq(jobs.status, "published")];
+  const conditions = [isOpenJob()];
+  const countryJobs = country ? await placeFilter(country) : null;
+  if (countryJobs) conditions.push(countryJobs);
+  const [categoryLinks, countryLinks] = await Promise.all([getCategoryLinks(), getCountryLinks()]);
 
   if (query) {
     const queryMatch = or(
@@ -193,7 +194,6 @@ export default async function JobsPage({
   const countryOptions = allCountries.map((c) => ({
     code: c.code,
     name: c.name,
-    isConfigured: configuredCountryCodes.includes(c.code),
   }));
 
   return (
@@ -273,11 +273,10 @@ export default async function JobsPage({
               defaultValue={country}
               className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFF] px-3.5 py-2.5 text-sm text-[#0B1B3D] outline-none transition focus:border-[#1746D1] focus:bg-white focus:ring-4 focus:ring-blue-100"
             >
-              <option value="all">All countries</option>
+              <option value="">All countries</option>
               {countryOptions.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.name} ({c.code})
-                  {c.isConfigured ? "" : " — not configured"}
+                  {c.name}
                 </option>
               ))}
             </select>
@@ -400,7 +399,7 @@ export default async function JobsPage({
                   <span className="text-[#94A3B8]"> for “{query}”</span>
                 ) : null}
                 {country ? (
-                  <span className="text-[#94A3B8]"> in {country}</span>
+                  <span className="text-[#94A3B8]"> in {countryOptions.find((option) => option.code === country)?.name ?? country}</span>
                 ) : null}
               </p>
               {hasFilters ? (
@@ -495,6 +494,10 @@ export default async function JobsPage({
           Showing up to 100 recent published roles · New opportunities are added
           every week
         </p>
+        <BrowseLinks groups={[
+          { title: "Jobs by category", links: toLinks(categoryLinks, "/jobs/category", 24) },
+          { title: "Jobs by country", links: [...toLinks(countryLinks, "/jobs", 24), { href: "/jobs/remote", label: "Remote jobs" }] },
+        ]} />
         {results.some((job) => job.source_provider === "headcountlabs") && <div className="mt-3"><JobDataCredit /></div>}
       </div>
     </main>

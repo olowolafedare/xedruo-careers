@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import {
   ArrowLeft,
   BriefcaseBusiness,
@@ -7,15 +9,31 @@ import {
   Globe2,
   MapPin,
 } from "lucide-react";
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, isNull } from "drizzle-orm";
 
 import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { getVerifiedCompanyIds } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import { companies, jobs } from "@/src/lib/db/schema";
+import { isOpenJob, SITE_URL } from "@/src/lib/seo/job-pages";
 import { formatEmploymentType, formatJobLocation } from "@/src/lib/hireuo-jobs";
 
 export const instant = false;
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  await connection();
+  const { slug } = await params;
+  const db = getDb();
+  const [company] = await db.select({ id: companies.id, name: companies.name, description: companies.description, status: companies.verificationStatus }).from(companies).where(eq(companies.slug, slug)).limit(1);
+  if (!company || company.status === "suspended" || company.status === "rejected") return { title: "Company not found", robots: { index: false } };
+  const [open] = await db.select({ total: count() }).from(jobs).where(and(eq(jobs.companyId, company.id), isNull(jobs.providerId), isOpenJob()));
+  const total = open?.total ?? 0;
+  const title = `Jobs at ${company.name}`;
+  const about = company.description?.replace(/\s+/g, " ").trim().slice(0, 90);
+  const description = `${total ? `See ${total} open ${total === 1 ? "job" : "jobs"} at ${company.name}` : `About ${company.name}`} on Xedruo Career.${about ? ` ${about}` : ""}`;
+  const url = `${SITE_URL}/companies/${slug}`;
+  return { title, description, alternates: { canonical: url }, robots: { index: total > 0, follow: true }, openGraph: { title, description, url, siteName: "Xedruo Career", type: "website" } };
+}
 
 export default async function CompanyPage({
   params,
@@ -55,7 +73,9 @@ export default async function CompanyPage({
     .where(
       and(
         eq(jobs.companyId, company.id),
-        eq(jobs.status, "published"),
+        isOpenJob(),
+        // Imported jobs are kept under one shared company that is not their employer.
+        isNull(jobs.providerId),
       ),
     )
     .orderBy(desc(jobs.createdAt));

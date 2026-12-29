@@ -35,10 +35,20 @@ export interface JobPostingData {
   salaryCurrency?: string;
   experienceLevel?: string;
   datePosted: string;
-  validThrough: string;
+  /** Left out for a job with no closing date. */
+  validThrough?: string;
   jobId: string;
   originalUrl?: string;
   applicationUrl?: string;
+}
+
+/** Google reads the description as HTML, so plain text gets its line breaks and nothing else. */
+export function toDescriptionHtml(sections: { title?: string; text: string | null | undefined }[]) {
+  const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return sections
+    .filter(({ text }) => text?.trim())
+    .map(({ title, text }) => `${title ? `<p><strong>${escape(title)}</strong></p>` : ""}<p>${escape(text!.trim()).replace(/\r?\n/g, "<br>")}</p>`)
+    .join("");
 }
 
 export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema {
@@ -114,7 +124,7 @@ export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema
       value: data.jobId,
     },
     datePosted: data.datePosted,
-    validThrough: data.validThrough,
+    ...(data.validThrough && { validThrough: data.validThrough }),
     employmentType: employmentTypeMap[data.employmentType] || "OTHER",
     hiringOrganization: {
       "@type": "Organization",

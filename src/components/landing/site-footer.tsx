@@ -8,6 +8,8 @@ const footerColumns = [
     title: "For job seekers",
     links: [
       { label: "Find jobs", href: "/jobs" },
+      { label: "Jobs in Nigeria", href: "/jobs/nigeria" },
+      { label: "Remote jobs", href: "/jobs/remote" },
       { label: "Applications", href: "/candidate/applications" },
       { label: "Saved jobs", href: "/candidate/saved-jobs" },
       { label: "My profile", href: "/candidate/profile" },

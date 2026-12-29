@@ -1,3 +1,3 @@
 export const instant = false;
 
-export { default } from "../../../src/app/(public)/jobs/[slug]/page";
+export { default, generateMetadata } from "../../../src/app/(public)/jobs/[slug]/page";

@@ -24,7 +24,12 @@ import { loadCandidateProfileForMatching, readSavedScores } from "@/src/lib/ai/j
 import { createProfileMatcher } from "@/src/lib/ai/profile-match";
 import { ExpandableText } from "./expandable-text";
 import { JobDataCredit } from "./job-data-credit";
-import { generateJobPostingSchema } from "@/src/lib/seo/job-posting";
+import { getEmployerName } from "@/src/lib/seo/job-meta";
+import { getActiveCountries, getCategoryOfTitle, SITE_URL } from "@/src/lib/seo/job-pages";
+import { generateBreadcrumbSchema, generateJobPostingSchema, toDescriptionHtml } from "@/src/lib/seo/job-posting";
+import { JsonLd } from "@/src/lib/seo/json-ld";
+import { resolvePlace } from "@/src/lib/seo/places";
+import { BrowseLinks } from "./job-landing";
 import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
 
 export default async function JobDetailPage({
@@ -72,6 +77,9 @@ export default async function JobDetailPage({
     badge_company_id: jobBadgeCompanyId,
     company_logo: jobs.logoUrl,
     logo_url: jobs.logoUrl,
+    company_slug: companies.slug,
+    company_website: sql<string | null>`CASE WHEN ${jobs.companyName} IS NULL OR ${jobs.companyName} = ${companies.name} THEN ${companies.website} END`,
+    company_is_public: sql<boolean>`${companies.verificationStatus} NOT IN ('suspended', 'rejected') AND (${jobs.companyName} IS NULL OR ${jobs.companyName} = ${companies.name})`,
     country_code: countries.code,
     country_name: countries.name,
     source_country: sql<string>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
@@ -125,8 +133,6 @@ export default async function JobDetailPage({
     compatibilityScore = aiScores.get(job.id) ?? estimate?.({ ...job, workplaceType: job.workplace_type }) ?? null;
   }
 
-  const countryCode = job.country_code || "NG";
-
   const facts: { label: string; value: string; icon: LucideIcon; wide?: boolean }[] = [
     { label: "Location", value: formatJobPlace(job.location, job.country_name ?? job.source_country), icon: MapPin, wide: true },
     { label: "Salary", value: formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency), icon: Banknote, wide: true },
@@ -139,50 +145,63 @@ export default async function JobDetailPage({
 
   const isHireuoOwned = !job.provider_id;
   const isHeadcountJob = job.source_provider === "headcountlabs";
-  const jobPostingSchema = isHireuoOwned ? generateJobPostingSchema({
+  const activeCountries = internal ? [] : await getActiveCountries();
+  const place = resolvePlace({ countryCode: job.country_code ?? (/^[a-z]{2}$/i.test(job.source_country ?? "") ? job.source_country : null), location: job.location, currency: job.salaryCurrency }, activeCountries);
+  const country = activeCountries.find(({ code }) => code.toUpperCase() === place?.countryCode);
+  const category = getCategoryOfTitle(job.title);
+  const employer = getEmployerName(job.company_name);
+  const remoteCountries = (job.remoteEligibleCountries ?? []).flatMap((value) => activeCountries.find(({ code, slug }) => slug === value || code.toLowerCase() === value.toLowerCase())?.name ?? []);
+
+  // Google must be told the real employer and country. When one isn't known, the job
+  // is left out of its job search instead of being listed with a wrong one.
+  const isRemote = job.workplace_type === "remote";
+  const jobPostingSchema = !internal && isHireuoOwned && employer && place ? generateJobPostingSchema({
     title: job.title,
-    description: job.description,
-    companyName: job.company_name,
-    location: job.workplace_type === "remote" && job.remoteEligibleCountries?.length
+    description: toDescriptionHtml([
+      { text: job.description },
+      { title: "Responsibilities", text: job.responsibilities },
+      { title: "Requirements", text: job.requirements },
+    ]),
+    companyName: employer,
+    companyUrl: job.company_website ?? undefined,
+    companyLogo: job.company_logo ?? undefined,
+    location: isRemote
       ? {
           type: "Place",
-          address: {
-            type: "PostalAddress",
-            addressCountry: countryCode,
-          },
+          address: { type: "PostalAddress", addressCountry: place.countryCode },
           jobLocationType: "TELECOMMUTE",
-          applicantLocationRequirements: (job.remoteEligibleCountries || []).map(c => ({
-            type: "Country",
-            name: c.toUpperCase(),
-          })),
+          applicantLocationRequirements: (remoteCountries.length ? remoteCountries : [country?.name ?? place.countryCode]).map((name) => ({ type: "Country", name })),
         }
       : {
           type: "Place",
           address: {
             type: "PostalAddress",
-            addressCountry: countryCode,
+            addressLocality: place.city?.name ?? job.location ?? undefined,
+            addressCountry: place.countryCode,
           },
         },
     employmentType: job.employment_type,
     workplaceType: job.workplace_type,
-    salaryMin: job.salaryMin ?? undefined,
-    salaryMax: job.salaryMax ?? undefined,
-    salaryCurrency: job.salaryCurrency ?? undefined,
-    experienceLevel: job.experienceLevel ?? undefined,
-    datePosted: job.published_at?.toISOString() || job.created_at.toISOString(),
-    validThrough: job.expires_at?.toISOString() || new Date(job.created_at.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    datePosted: (job.published_at ?? job.created_at).toISOString(),
+    validThrough: job.expires_at?.toISOString(),
     jobId: job.id,
-    originalUrl: job.originalJobUrl ?? undefined,
-    applicationUrl: job.applicationUrl ?? undefined,
   }) : null;
 
+  const trail = [
+    { name: "All jobs", url: `${SITE_URL}/jobs` },
+    ...(country ? [{ name: `Jobs in ${country.name}`, url: `${SITE_URL}/jobs/${country.slug}` }] : []),
+    { name: job.title, url: `${SITE_URL}/jobs/${job.slug}` },
+  ];
+  const moreJobs = [
+    ...(category ? [{ href: `/jobs/category/${category.slug}`, label: `${category.name} jobs` }] : []),
+    ...(country ? [{ href: `/jobs/${country.slug}`, label: `Jobs in ${country.name}` }] : []),
+    ...(isRemote ? [{ href: "/jobs/remote", label: "Remote jobs" }] : []),
+    ...(employer && isHireuoOwned && job.company_slug && job.company_is_public ? [{ href: `/companies/${job.company_slug}`, label: `About ${employer}` }] : []),
+  ];
+
   return <>
-    {isHireuoOwned && jobPostingSchema && (
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jobPostingSchema) }}
-      />
-    )}
+    {jobPostingSchema && <JsonLd data={jobPostingSchema} />}
+    {!internal && <JsonLd data={generateBreadcrumbSchema(trail)} />}
     {!internal && (
       <header className="border-b border-[#E2E8F0] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
@@ -291,6 +310,7 @@ export default async function JobDetailPage({
           {isHeadcountJob && <div className="border-t border-[#E2E8F0] pt-6"><JobDataCredit source={job.source_credit} /></div>}
         </article>
       </div>
+      {!internal && <BrowseLinks groups={[{ title: "More jobs like this", links: moreJobs }]} />}
     </div>
   </>;
 }
