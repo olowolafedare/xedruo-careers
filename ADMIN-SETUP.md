@@ -34,6 +34,6 @@ No Paystack yet? Fill in **Bank transfer instructions** instead, and record each
 
 ## Good to know
 
-- Paid plans don't renew by themselves. People extend them from their Blue Badge page.
+- Paid plans don't renew by themselves. People extend them from **Verification** in their profile.
 - Rejecting a paid request marks the payment **Refund due**. Send the money back in Paystack or at your bank, then press **Mark refunded**.
 - ID cards are kept in your private R2 bucket (`R2_BUCKET_NAME`), under `badge-documents/`.

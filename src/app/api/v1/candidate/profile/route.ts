@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 
 import { getDb } from "../../../../../lib/db";
 import { candidateProfiles } from "../../../../../lib/db/schema";
+import { getVerificationEntry } from "@/src/features/verification/entry";
 import { noteVerifiedRename } from "@/src/lib/badges/rename";
 import { getVerifiedAccountIds } from "@/src/lib/badges/store";
 import { requireApiUser } from "../../../../../lib/auth/require-api-user";
@@ -33,6 +34,7 @@ export const GET = withCentralAuthErrors(async function GET() {
     return NextResponse.json({
       success: true,
       profile: profile ?? null,
+      verification: await getVerificationEntry({ accountId: auth.account.id }),
       verified: (await getVerifiedAccountIds([auth.account.id])).size > 0,
       email: auth.user.email ?? auth.account.email ?? null,
     });

@@ -6,7 +6,7 @@ import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
 import { candidateProfiles } from "@/src/lib/db/schema";
 
-export const metadata: Metadata = { title: "Blue badge" };
+export const metadata: Metadata = { title: "Verification" };
 
 export default async function CandidateVerificationPage({ searchParams }: { searchParams: Promise<{ payment?: string | string[] }> }) {
   const [{ payment }, { account, user }] = await Promise.all([searchParams, requireUser("/candidate/verification")]);

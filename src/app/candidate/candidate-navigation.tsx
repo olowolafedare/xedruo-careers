@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BriefcaseBusiness, ChevronDown, Home, Search, UserRound, Bookmark, CalendarDays, ClipboardCheck, Bell, BadgeCheck } from "lucide-react";
+import { BriefcaseBusiness, ChevronDown, Home, Search, UserRound, Bookmark, CalendarDays, ClipboardCheck, Bell } from "lucide-react";
 
 const jobLinks = [
   { href: "/candidate/applications", label: "My Jobs", icon: BriefcaseBusiness },
@@ -18,14 +18,14 @@ function useCandidateNavigationState() {
   const inJobs = jobLinks.some(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
   const exploreActive = pathname === "/candidate/jobs" || pathname.startsWith("/candidate/jobs/");
   const dashboardActive = pathname === "/candidate/dashboard";
-  const profileActive = pathname.startsWith("/candidate/profile");
-  const badgeActive = pathname === "/candidate/verification";
+  // Verification is opened from the profile, so Profile stays lit there.
+  const profileActive = pathname.startsWith("/candidate/profile") || pathname === "/candidate/verification";
   const itemClass = (active: boolean) => `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition ${active ? "bg-blue-50 text-[#1746D1]" : "text-slate-600 hover:bg-blue-50 hover:text-[#1746D1]"}`;
-  return { pathname, inJobs, exploreActive, dashboardActive, profileActive, badgeActive, itemClass };
+  return { pathname, inJobs, exploreActive, dashboardActive, profileActive, itemClass };
 }
 
 export default function CandidateNavigation() {
-  const { pathname, inJobs, exploreActive, dashboardActive, profileActive, badgeActive, itemClass } = useCandidateNavigationState();
+  const { pathname, inJobs, exploreActive, dashboardActive, profileActive, itemClass } = useCandidateNavigationState();
   const [expanded, setExpanded] = useState(inJobs);
   const navRef = useRef<HTMLElement>(null);
   const [lastPathname, setLastPathname] = useState(pathname);
@@ -62,7 +62,6 @@ export default function CandidateNavigation() {
         return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`${itemClass(active)} py-2.5 text-[13px]`}><Icon size={17} strokeWidth={1.8} />{label}</Link>;
       })}</div>}
       <Link href="/candidate/profile" aria-current={profileActive ? "page" : undefined} className={itemClass(profileActive)}><UserRound size={19} strokeWidth={1.8} />Profile</Link>
-      <Link href="/candidate/verification" aria-current={badgeActive ? "page" : undefined} className={itemClass(badgeActive)}><BadgeCheck size={19} strokeWidth={1.8} />Blue Badge</Link>
     </nav>
 }
 

@@ -4,7 +4,6 @@ import { connection } from "next/server";
 import SiteAnnouncement from "@/src/components/shared/site-announcement";
 import ThemeToggle from "@/src/components/shared/theme-toggle";
 import {
-  BadgeCheck,
   Building2,
   CalendarDays,
   LayoutDashboard,
@@ -26,7 +25,6 @@ const navigation = [
   { href: "/recruiter/messages", label: "Messages", icon: MessageCircle },
   { href: "/recruiter/interviews", label: "Interviews", icon: CalendarDays },
   { href: "/recruiter/company", label: "Company Profile", icon: Building2 },
-  { href: "/recruiter/verification", label: "Blue Badge", icon: BadgeCheck },
   { href: "/recruiter/settings", label: "Settings", icon: Settings },
 ];
 

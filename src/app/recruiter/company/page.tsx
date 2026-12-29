@@ -2,12 +2,15 @@ import Link from "next/link";
 import { ArrowRight, Building2, Globe2, ShieldCheck } from "lucide-react";
 import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { getVerifiedCompanyIds } from "@/src/lib/badges/store";
+import { getVerificationEntry } from "@/src/features/verification/entry";
+import { VerificationCard } from "@/src/features/verification/verification-card";
 import { requireRecruiter } from "../_lib/context";
 import CompanyProfileForm from "./company-profile-form";
 
 export default async function RecruiterCompanyPage() {
   const { company, membership } = await requireRecruiter();
   const isVerified = (await getVerifiedCompanyIds([company.id])).size > 0;
+  const verification = ["owner", "admin"].includes(membership.role) ? await getVerificationEntry({ companyId: company.id }) : null;
   return (
     <div className="space-y-7">
       <header>
@@ -67,6 +70,7 @@ export default async function RecruiterCompanyPage() {
           </p>
         )}
       </section>
+      {verification && <VerificationCard entry={verification} href="/recruiter/verification" />}
       <section className="rounded-2xl border border-blue-100 bg-[#F2F6FE] p-6 sm:p-8">
         <p className="text-lg font-bold text-[#0B1B3D]">
           Looking for a job?
