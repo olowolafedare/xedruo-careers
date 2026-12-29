@@ -9,6 +9,8 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { and, desc, eq } from "drizzle-orm";
+import { EmptyState } from "@/src/components/candidate/empty-state";
+import { PageHeader } from "@/src/components/candidate/page-header";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { getDb } from "@/src/lib/db";
 import { notifications } from "@/src/lib/db/schema";
@@ -102,25 +104,8 @@ export default async function CandidateNotificationsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#1746D1]">
-            CANDIDATE WORKSPACE
-          </p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#0B1B3D] sm:text-4xl">
-            Notifications
-          </h1>
-          <p className="mt-1.5 text-sm leading-6 text-[#64748B]">
-            Keep up with application updates, interviews, and assessments
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 text-sm font-medium text-[#64748B]">
-          <Bell size={17} />
-          <span>{unreadCount} unread</span>
-        </div>
-      </header>
+    <div className="space-y-6">
+      <PageHeader title="Notifications">{unreadCount ? `${unreadCount} unread` : "News about your applications, interviews and assessments"}</PageHeader>
 
       {loadError ? (
         <section className="rounded-2xl border border-red-200 bg-red-50 p-6">
@@ -133,40 +118,19 @@ export default async function CandidateNotificationsPage() {
           </p>
         </section>
       ) : !notificationsList.length ? (
-        <section className="rounded-2xl border border-dashed border-[#E2E8F0] bg-white p-10 text-center">
-          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-blue-50 text-[#1746D1]">
-            <Bell size={25} />
-          </span>
-          <h2 className="mt-5 text-lg font-bold text-[#0B1B3D]">
-            You&apos;re all caught up
-          </h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#64748B]">
-            When there are updates about your applications, interviews, or
-            assessments, they&apos;ll appear here
-          </p>
-          <Link
-            href="/candidate/jobs"
-            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#1746D1] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8]"
-          >
-            Explore jobs <ArrowUpRight size={16} />
-          </Link>
-        </section>
+        <EmptyState icon={Bell} title="You're all caught up" description="Updates about your applications, interviews and assessments will show here." action="Find jobs" href="/candidate/jobs" />
       ) : (
-        <section className="space-y-3" aria-label="Your notifications">
+        <section className="divide-y divide-[#E2E8F0] overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white" aria-label="Your notifications">
           {notificationsList.map((notification) => {
             const Icon = iconForType(notification.notificationType);
 
             return (
               <article
                 key={notification.id}
-                className={`rounded-2xl border p-5 shadow-xs transition ${
-                  notification.isRead
-                    ? "border-[#E2E8F0] bg-white"
-                    : "border-blue-200 bg-blue-50/50"
-                }`}
+                className={`p-4 sm:p-5 ${notification.isRead ? "" : "bg-blue-50/50"}`}
               >
-                <div className="flex items-start gap-4">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
+                <div className="flex items-start gap-3.5">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
                     <Icon size={20} />
                   </span>
 
@@ -182,7 +146,7 @@ export default async function CandidateNotificationsPage() {
                       {notification.message}
                     </p>
 
-                    <p className="mt-3 text-xs text-[#94A3B8]">
+                    <p className="mt-1.5 text-[13px] text-[#64748B]">
                       {new Date(notification.createdAt).toLocaleString(
                         "en-NG",
                         {
@@ -192,12 +156,12 @@ export default async function CandidateNotificationsPage() {
                       )}
                     </p>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-4">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-5">
                       {notification.actionUrl?.startsWith("/") &&
                         !notification.actionUrl.startsWith("//") && (
                           <Link
                             href={notification.actionUrl}
-                            className="inline-flex items-center gap-1 text-sm font-bold text-[#1746D1] hover:underline"
+                            className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-[#1746D1] hover:underline"
                           >
                             View details <ArrowUpRight size={15} />
                           </Link>
@@ -212,7 +176,7 @@ export default async function CandidateNotificationsPage() {
                           />
                           <button
                             type="submit"
-                            className="inline-flex items-center gap-1 text-sm font-semibold text-[#64748B] hover:text-[#0B1B3D]"
+                            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[#64748B] hover:text-[#0B1B3D]"
                           >
                             <CheckCheck size={15} />
                             Mark as read

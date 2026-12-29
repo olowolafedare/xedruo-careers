@@ -6,11 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { BriefcaseBusiness, ChevronDown, Home, Search, UserRound, Bookmark, CalendarDays, ClipboardCheck, Bell } from "lucide-react";
 
 const jobLinks = [
-  { href: "/candidate/applications", label: "My Jobs", icon: BriefcaseBusiness },
-  { href: "/candidate/saved-jobs", label: "Saved Jobs", icon: Bookmark },
-  { href: "/candidate/interviews", label: "Interviews", icon: CalendarDays },
-  { href: "/candidate/assessments", label: "Assessments", icon: ClipboardCheck },
-  { href: "/candidate/notifications", label: "Notifications", icon: Bell },
+  { href: "/candidate/applications", label: "My Jobs", short: "Applied", icon: BriefcaseBusiness },
+  { href: "/candidate/saved-jobs", label: "Saved Jobs", short: "Saved", icon: Bookmark },
+  { href: "/candidate/interviews", label: "Interviews", short: "Interviews", icon: CalendarDays },
+  { href: "/candidate/assessments", label: "Assessments", short: "Tests", icon: ClipboardCheck },
+  { href: "/candidate/notifications", label: "Notifications", short: "Alerts", icon: Bell },
 ];
 
 function useCandidateNavigationState() {
@@ -92,10 +92,11 @@ export function CandidateJobsTabs() {
   }, [pathname]);
 
   if (!inJobs) return null;
-  return <nav aria-label="Jobs sections" className="-mx-5 mb-7 sm:-mx-8 lg:hidden">
-    <div className="relative flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:px-8 [&::-webkit-scrollbar]:hidden">{jobLinks.map(({ href, label, icon: Icon }) => {
+  // The short names keep all five in view on a phone, so none is hidden off the edge.
+  return <nav aria-label="Jobs sections" className="-mx-5 -mt-8 mb-6 border-b border-[#E2E8F0] bg-white sm:-mx-8 sm:-mt-10 lg:hidden">
+    <div className="relative flex justify-between gap-1 overflow-x-auto px-2.5 [scrollbar-width:none] sm:justify-start sm:gap-4 sm:px-5 [&::-webkit-scrollbar]:hidden">{jobLinks.map(({ href, short }) => {
       const active = pathname === href || pathname.startsWith(`${href}/`);
-      return <Link key={href} ref={active ? activeRef : undefined} href={href} aria-current={active ? "page" : undefined} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold transition ${active ? "border-[#1746D1] bg-[#1746D1] text-white" : "border-[#E2E8F0] bg-white text-slate-600 hover:border-blue-200 hover:text-[#1746D1]"}`}><Icon size={16} aria-hidden="true" />{label}</Link>;
+      return <Link key={href} ref={active ? activeRef : undefined} href={href} aria-current={active ? "page" : undefined} className={`relative inline-flex min-h-12 shrink-0 items-center px-2 text-sm transition focus-visible:-outline-offset-2 min-[400px]:px-2.5 min-[400px]:text-[15px] ${active ? "font-bold text-[#1746D1]" : "font-semibold text-[#64748B] hover:text-[#1746D1]"}`}>{short}{active && <span aria-hidden="true" className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-[#1746D1] dark:bg-[#8AB4FF]" />}</Link>;
     })}</div>
   </nav>;
 }

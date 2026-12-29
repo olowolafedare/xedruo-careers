@@ -52,7 +52,7 @@ export async function getQueueCounts(): Promise<QueueCounts> {
 const DAYS = 30;
 
 /** Rows added per day, with a zero for the quiet days. */
-async function perDay(table: PgTable, column: PgColumn, where?: SQL) {
+export async function perDay(table: PgTable, column: PgColumn, where?: SQL) {
   const day = sql<string>`to_char(${column} AT TIME ZONE 'Africa/Lagos', 'YYYY-MM-DD')`;
   const since = new Date(Date.now() - DAYS * 86_400_000);
   const rows = await getDb().select({ day, value: count() }).from(table).where(and(gte(column, since), where)).groupBy(sql`1`);

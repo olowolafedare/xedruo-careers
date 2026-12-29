@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Activity, BadgeCheck, BriefcaseBusiness, Building2, CreditCard, FileInput, FileText, LayoutDashboard, LogOut,
+  Activity, BadgeCheck, BriefcaseBusiness, Building2, ChartColumn, CreditCard, FileInput, FileText, LayoutDashboard, LogOut,
   Menu, Rss, Search, Settings, ShieldCheck, Users, X, type LucideIcon,
 } from "lucide-react";
 
@@ -28,6 +28,7 @@ const groups: { title?: string; items: Item[] }[] = [
   {
     title: "Watch",
     items: [
+      { href: "/admin/job-report", label: "Job report", icon: ChartColumn },
       { href: "/admin/users", label: "Users", icon: Users },
       { href: "/admin/applications", label: "Applications", icon: FileText },
       { href: "/admin/payments", label: "Payments", icon: CreditCard },

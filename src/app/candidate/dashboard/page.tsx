@@ -20,6 +20,7 @@ import {
   notifications,
   savedJobs,
 } from "@/src/lib/db/schema";
+import { APPLICATION_STAGES } from "@/src/lib/candidate/application-stages";
 import { getProfileCompletion } from "@/src/lib/candidate/profile-completion";
 import { Avatar } from "@/src/components/shared/avatar";
 import { createProfilePictureUrl } from "@/src/lib/storage/r2";
@@ -27,14 +28,6 @@ import { NextInterview } from "./next-interview";
 import { RecommendedJobs, RecommendedJobsLoading } from "./recommended-jobs";
 
 export const instant = false;
-
-/** The road from applying to an offer. Every open application is at one of these stops. */
-const STAGES = [
-  { label: "Applied", statuses: ["submitted"] },
-  { label: "In review", statuses: ["under_review", "shortlisted", "assessment"] },
-  { label: "Interview", statuses: ["interview"] },
-  { label: "Offer", statuses: ["offered", "hired"] },
-];
 
 const panelClass = "rounded-2xl border border-[#E2E8F0] bg-white shadow-xs";
 
@@ -102,7 +95,7 @@ export default async function CandidateDashboardPage() {
   const isVerified = (await getVerifiedAccountIds([account.id])).size > 0;
   const now = new Date().getTime();
   const firstName = profile?.fullName?.trim().split(/\s+/)[0];
-  const stages = STAGES.map(({ label, statuses }) => ({
+  const stages = APPLICATION_STAGES.map(({ label, statuses }) => ({
     label,
     total: stageRows.reduce((sum, row) => sum + (statuses.includes(row.status) ? row.total : 0), 0),
   }));
@@ -162,7 +155,7 @@ export default async function CandidateDashboardPage() {
 
         <section className={`${panelClass} overflow-hidden lg:col-start-1 lg:row-span-3 lg:row-start-1`}>
           <div className="flex items-center justify-between gap-4 border-b border-[#E2E8F0] px-5 py-4 sm:px-6">
-            <h2 className="text-lg font-bold tracking-tight text-[#0B1B3D]">Best matches for you</h2>
+            <h2 className="text-lg font-bold tracking-tight text-[#0B1B3D]">Recommended jobs</h2>
             <Link href="/candidate/jobs" className="shrink-0 py-1 text-sm font-bold text-[#1746D1] hover:underline">See all jobs</Link>
           </div>
           <Suspense fallback={<RecommendedJobsLoading />}>

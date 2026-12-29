@@ -14,6 +14,7 @@ import {
   buildCandidateProfileFromCv,
   buildJobInput,
   scoreColor,
+  toPercent,
   type CandidateProfileInput,
   type JobInput,
 } from "./job-matching-pure";
@@ -425,6 +426,42 @@ export async function readSavedScores(accountId: string, jobIds: string[]): Prom
       gt(hireuoJobCompatibility.expiresAt, new Date()),
     ));
   return new Map(rows.map(({ jobId, score }) => [jobId, Math.max(1, score)]));
+}
+
+export type SavedMatch = {
+  score: number;
+  parts: { label: string; percent: number }[];
+  matchedSkills: string[];
+  missingSkills: string[];
+  explanation: string | null;
+};
+
+/** AI scores already saved for these jobs, with the AI's reasons for each. */
+export async function readSavedMatches(accountId: string, jobIds: string[]): Promise<Map<string, SavedMatch>> {
+  if (!jobIds.length) return new Map();
+  const rows = await getDb()
+    .select()
+    .from(hireuoJobCompatibility)
+    .where(and(
+      eq(hireuoJobCompatibility.accountId, accountId),
+      inArray(hireuoJobCompatibility.jobId, jobIds),
+      gt(hireuoJobCompatibility.expiresAt, new Date()),
+    ));
+  return new Map(rows.map((row) => {
+    const match = toStoredCompatibility(row);
+    const { skills, experience, education, location, salary } = match.scoreBreakdown;
+    const parts = [["Skills", skills], ["Experience", experience], ["Education", education], ["Location", location], ["Salary", salary]] as const;
+    return [match.jobId, {
+      score: Math.max(1, match.overallScore),
+      parts: parts.flatMap(([label, value]) => {
+        const percent = toPercent(value);
+        return percent === null ? [] : [{ label, percent }];
+      }),
+      matchedSkills: match.matchedSkills,
+      missingSkills: match.missingSkills,
+      explanation: match.explanation,
+    }];
+  }));
 }
 
 /**

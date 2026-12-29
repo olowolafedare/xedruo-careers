@@ -41,7 +41,7 @@ export default async function CandidateLayout({ children }: { children: ReactNod
             <div className="flex items-center gap-3"><Link href={postJobHref} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1746D1] px-3.5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8]"><Plus size={16} aria-hidden="true" />Post job</Link><ThemeToggle /></div>
           </div>
         </header>
-        <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-6xl px-5 py-8 pb-28 sm:px-8 sm:py-10 sm:pb-28"><SiteAnnouncement audience="candidates" /><CandidateJobsTabs />{children}</main>
+        <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-6xl px-5 py-8 pb-28 sm:px-8 sm:py-10 sm:pb-28"><CandidateJobsTabs /><SiteAnnouncement audience="candidates" />{children}</main>
       </div>
     </div>
   );

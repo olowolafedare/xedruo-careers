@@ -90,6 +90,14 @@ function getPlaceFit(job: MatchableJob, preferences: MatchPreferences) {
   return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
 }
 
+/** A score from 1 to 100 and what it is made of. A part is null when there is nothing to compare. */
+export type ProfileMatch = {
+  score: number;
+  parts: { title: number | null; skills: number | null; experience: number | null; location: number | null };
+  /** The candidate's own skills that the job asks for, spelled the way they wrote them. */
+  matchedSkills: string[];
+};
+
 /**
  * Scores jobs from 1 to 100 against a profile, without calling the AI, so every
  * job has a match as soon as the page opens. What the work is and the skills it
@@ -101,6 +109,15 @@ export function createProfileMatcher(
   profile: CandidateProfileInput | null,
   preferences: MatchPreferences = {},
 ): ((job: MatchableJob) => number) | null {
+  const explain = createProfileExplainer(profile, preferences);
+  return explain && ((job) => explain(job).score);
+}
+
+/** The same match as createProfileMatcher, with the reasons behind the score. */
+export function createProfileExplainer(
+  profile: CandidateProfileInput | null,
+  preferences: MatchPreferences = {},
+): ((job: MatchableJob) => ProfileMatch) | null {
   const roles = new Set(getProfileSearchTerms(profile).roles);
   const skills = [...new Set(
     (profile?.skills ?? [])
@@ -109,6 +126,8 @@ export function createProfileMatcher(
   )].slice(0, MAX_SKILLS);
   if (!roles.size && !skills.length) return null;
 
+  const spelling = new Map((profile?.skills ?? []).map(({ name }) => [name?.trim().toLowerCase() ?? "", name?.trim() ?? ""]));
+  const toPart = (fit: number | null) => (fit === null ? null : Math.round(fit * 100));
   const titleTerms = new Set([...roles, ...skills.flatMap(wordsOf).map(stemWord)]);
 
   return (job) => {
@@ -118,10 +137,11 @@ export function createProfileMatcher(
       : null;
 
     let skillFit: number | null = null;
+    let matched: string[] = [];
     if (skills.length) {
       const text = `${job.title}\n${job.requirements ?? ""}\n${job.description ?? ""}`.toLowerCase();
-      const hits = skills.filter((skill) => hasPhrase(text, skill)).length;
-      skillFit = Math.min(1, hits / Math.min(skills.length, FULL_SKILL_HITS));
+      matched = skills.filter((skill) => hasPhrase(text, skill));
+      skillFit = Math.min(1, matched.length / Math.min(skills.length, FULL_SKILL_HITS));
     }
 
     const workFit = titleFit === null
@@ -130,14 +150,17 @@ export function createProfileMatcher(
         ? titleFit
         : titleFit * 0.55 + skillFit * 0.45;
 
-    const details = [
-      getExperienceFit(profile?.yearsExperience, job.experienceLevel),
-      getPlaceFit(job, preferences),
-    ].filter((value): value is number => value !== null);
+    const experienceFit = getExperienceFit(profile?.yearsExperience, job.experienceLevel);
+    const placeFit = getPlaceFit(job, preferences);
+    const details = [experienceFit, placeFit].filter((value): value is number => value !== null);
     const detailFit = details.length
       ? details.reduce((sum, value) => sum + value, 0) / details.length
       : 1;
 
-    return Math.min(100, Math.max(1, Math.round(100 * workFit * (0.7 + 0.3 * detailFit))));
+    return {
+      score: Math.min(100, Math.max(1, Math.round(100 * workFit * (0.7 + 0.3 * detailFit)))),
+      parts: { title: toPart(titleFit), skills: toPart(skillFit), experience: toPart(experienceFit), location: toPart(placeFit) },
+      matchedSkills: matched.map((skill) => spelling.get(skill) || skill),
+    };
   };
 }

@@ -142,13 +142,17 @@ export function InterviewsBoard({ audience }: { audience: "candidate" | "employe
     const isOpen = interview.status === "scheduled";
     const editing = reschedule[interview.id] !== undefined;
     return (
-      <article key={interview.id} className="rounded-2xl border border-slate-200 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#1746D1]">{isEmployer ? interview.jobTitle : interview.companyName}</p>
-            <h3 className="mt-1 text-lg font-semibold">{isEmployer ? (interview.candidateName ?? "Candidate") : interview.jobTitle}</h3>
+      <article key={interview.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-5">
+        <div className="flex items-start gap-3.5">
+          <div aria-hidden="true" className="w-14 shrink-0 overflow-hidden rounded-xl border border-[#E2E8F0] text-center">
+            <p className={"py-0.5 text-xs font-bold text-white " + (isOpen ? "bg-[#1746D1]" : "bg-[#64748B]")}>{start.toLocaleDateString(undefined, { month: "short" })}</p>
+            <p className="py-1 text-xl font-extrabold tabular-nums text-[#0B1B3D]">{start.getDate()}</p>
           </div>
-          <span className={"rounded-full px-3 py-1 text-xs font-semibold " + (interview.status === "scheduled" ? "bg-blue-50 text-blue-700" : interview.status === "completed" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500")}>
+          <div className="min-w-0 flex-1">
+            <h3 className="break-words text-[17px] font-bold leading-snug text-[#0B1B3D]">{isEmployer ? (interview.candidateName ?? "Candidate") : interview.jobTitle}</h3>
+            <p className="mt-0.5 break-words text-sm text-[#475569]">{isEmployer ? interview.jobTitle : interview.companyName}</p>
+          </div>
+          <span className={"shrink-0 rounded-md px-2 py-1 text-xs font-semibold " + (interview.status === "scheduled" ? "bg-blue-50 text-blue-700" : interview.status === "completed" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500")}>
             {interview.status === "scheduled" ? "Scheduled" : interview.status === "completed" ? "Completed" : "Cancelled"}
           </span>
         </div>
@@ -191,15 +195,14 @@ export function InterviewsBoard({ audience }: { audience: "candidate" | "employe
   return (
     <div className="space-y-7">
       <header>
-        <p className="text-sm font-semibold text-[#1746D1]">{isEmployer ? "MEET YOUR SHORTLIST" : "WHAT'S NEXT"}</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">Interviews</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">
-          {isEmployer ? "Schedule interviews with candidates, notify them instantly, and move applications to the interview stage" : "Upcoming interview details from hiring teams, with join links and preparation notes"}
+        <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-[#0B1B3D] sm:text-3xl">Interviews</h1>
+        <p className="mt-1 text-[15px] leading-6 text-[#64748B]">
+          {isEmployer ? "Schedule interviews with candidates, notify them instantly, and move applications to the interview stage" : "Times, join links and notes from employers"}
         </p>
       </header>
 
       {isEmployer && (
-        <form onSubmit={(event) => void schedule(event)} className="rounded-2xl border border-slate-200 p-5">
+        <form onSubmit={(event) => void schedule(event)} className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
           <h2 className="text-lg font-semibold">Schedule an interview</h2>
           {candidates.length === 0 && !loading ? (
             <p className="mt-2 text-sm text-slate-500">No open applications yet Candidates appear here once they apply to your jobs</p>
@@ -246,17 +249,17 @@ export function InterviewsBoard({ audience }: { audience: "candidate" | "employe
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
 
       {loading ? (
-        <p className="rounded-2xl border border-slate-200 p-6 text-sm text-slate-500">Loading interviews…</p>
+        <p className="rounded-2xl border border-[#E2E8F0] bg-white p-6 text-sm text-slate-500">Loading interviews…</p>
       ) : (
         <>
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">Upcoming <span className="text-slate-400">({upcoming.length})</span></h2>
             {upcoming.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+              <div className="rounded-2xl border border-[#E2E8F0] bg-white px-6 py-10 text-center">
                 <CalendarDays className="mx-auto text-[#1746D1]" size={24} />
                 <p className="mt-3 font-semibold">No interviews scheduled</p>
                 <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{isEmployer ? "Use the form above to invite a candidate to meet your team." : "Interview details will appear here when a hiring team invites you to meet."}</p>
-                {!isEmployer && <Link href="/jobs" className="mt-4 inline-block text-sm font-semibold text-[#1746D1] hover:underline">Browse jobs</Link>}
+                {!isEmployer && <Link href="/candidate/jobs" className="mt-4 inline-block text-sm font-semibold text-[#1746D1] hover:underline">Find jobs</Link>}
               </div>
             ) : upcoming.map((interview) => renderCard(interview))}
           </section>

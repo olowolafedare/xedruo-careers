@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/src/lib/db";
 import {
   applicationStatusHistory,
@@ -28,7 +28,7 @@ const interviewColumns = {
   status: interviews.status,
   createdAt: interviews.createdAt,
   jobTitle: jobs.title,
-  companyName: companies.name,
+  companyName: sql<string | null>`COALESCE(${jobs.companyName}, ${companies.name})`,
   candidateName: candidateProfiles.fullName,
 };
 
@@ -106,7 +106,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
       candidateAccountId: applications.candidateAccountId,
       companyId: jobs.companyId,
       jobTitle: jobs.title,
-      companyName: companies.name,
+      companyName: sql<string | null>`COALESCE(${jobs.companyName}, ${companies.name})`,
     }).from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
       .innerJoin(companies, eq(jobs.companyId, companies.id))

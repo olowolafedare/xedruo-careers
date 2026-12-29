@@ -13,7 +13,7 @@ require.extensions[".ts"] = (module, filename) => {
   module._compile(output, filename);
 };
 
-const { createProfileMatcher } = require("../src/lib/ai/profile-match.ts");
+const { createProfileExplainer, createProfileMatcher } = require("../src/lib/ai/profile-match.ts");
 const { toPercent } = require("../src/lib/ai/job-matching-pure.ts");
 const { getProfileCompletion } = require("../src/lib/candidate/profile-completion.ts");
 
@@ -95,4 +95,19 @@ test("a full profile is 100%, also for a first job seeker", () => {
 
 test("blank text does not count as filled in", () => {
   assert.equal(getProfileCompletion({ ...empty, profile: { fullName: "  " } }).percent, 0);
+});
+
+test("the parts explain the score and name the matching skills", () => {
+  const explain = createProfileExplainer(accountant, lagos);
+  const { score, parts, matchedSkills } = explain(job({ description: "Prepare tax returns in QuickBooks." }));
+  assert.equal(score, createProfileMatcher(accountant, lagos)(job({ description: "Prepare tax returns in QuickBooks." })));
+  assert.deepEqual(matchedSkills, ["Tax", "QuickBooks"]);
+  assert.deepEqual(parts, { title: 100, skills: 40, experience: 100, location: 100 });
+});
+
+test("a part with nothing to compare is left out", () => {
+  const { parts } = createProfileExplainer({ skills: skills("Tax") })(job());
+  assert.equal(parts.experience, null);
+  assert.equal(parts.location, null);
+  assert.equal(createProfileExplainer(null), null);
 });
