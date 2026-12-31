@@ -58,6 +58,8 @@ export type ImportedJob = {
 /** The full advert belongs to the employer, so only this much of it is shown. */
 const PREVIEW_LENGTH = 450;
 const MAX_INTEGER = 2_000_000_000;
+/** Skills are looked for in this much of an advert, to keep each run light. */
+const SKILL_TEXT_LENGTH = 4000;
 
 /** Named in the preview's place, so jobs can still be matched to a candidate's skills. */
 const SKILLS = [
@@ -166,7 +168,7 @@ export function normalizeHeadcountJob(job: HeadcountJob, searchedCountry: string
     ? `Pay: ${currency ? `${currency} ` : ""}${[...new Set([payMin, payMax])].filter((value) => value !== null).map((value) => value.toLocaleString("en")).join(" – ")} per ${pay.interval}. `
     : "";
 
-  const searchable = `${title}\n${description}`.toLowerCase();
+  const searchable = `${title}\n${description.slice(0, SKILL_TEXT_LENGTH)}`.toLowerCase();
   const skills = SKILLS.filter((skill) => hasPhrase(searchable, skill.toLowerCase())).slice(0, 15);
   const arrangement = valueOf(job.work_arrangement);
   const posted = new Date(posting.source_posted_at ?? job.job_first_seen_at);

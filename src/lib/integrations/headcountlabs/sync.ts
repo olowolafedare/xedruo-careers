@@ -12,19 +12,18 @@ const PROVIDER = "headcountlabs";
 const HOME_COUNTRY = "NG";
 
 /**
- * The free plan gives 100,000 records a month. At one run every 6 hours, the
- * most a run can use is 800 records: 500 for Nigeria, 100 for closed jobs in
- * Nigeria and 200 for the other countries. That is 99,200 in a 31-day month.
- * The first run that works reads more of Nigeria, so the site fills up straight away.
+ * Cloudflare's free plan stops a run after 50 requests, and each page of jobs
+ * takes about 5 of them. So a run is small, and there is one every 2 hours.
  */
+const RUN_EVERY_HOURS = 2;
 const PAGE_SIZE = 100;
-const HOME_PAGES = 5;
-const FIRST_HOME_PAGES = 12;
-const MAX_NEW_PAGES = 2;
-const COUNTRIES_PER_RUN = 5;
+const HOME_PAGES = 3;
+const COUNTRIES_PER_RUN = 2;
 const JOBS_PER_COUNTRY = 40;
+/** Headcount Labs gives 100,000 free records a month (UTC). Runs stop a little before that. */
+const MONTHLY_RECORDS = 98_000;
 
-/** The other countries take turns, 5 in each run, so all have a turn every 3 days. */
+/** The other countries take turns, 2 in each run, so all have a turn about every 2 days. */
 const OTHER_COUNTRIES = [
   "GH", "US", "KE", "GB", "ZA", "CA", "RW", "AE", "UG", "DE",
   "TZ", "IE", "SN", "AU", "CI", "NL", "EG", "FR", "MA", "SA",
@@ -39,7 +38,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** All of Nigeria is read again this often, which keeps open jobs on the site. */
 const REREAD_MS = 7 * DAY_MS;
 /** A run that takes longer than this has died, so a new one may start. */
-const LOCK_MS = 20 * 60 * 1000;
+const LOCK_MS = 10 * 60 * 1000;
 
 type SyncState = {
   /** When Nigeria was last checked for new and closed jobs. */
@@ -49,6 +48,8 @@ type SyncState = {
   readStartedAt?: string;
   nextCountry?: number;
   runningSince?: string | null;
+  /** Records read in this calendar month. */
+  usage?: { month: string; records: number };
   /** What the last run did, for the admin. */
   lastRun?: { at: string; created: number; updated: number; closed: number; notUsable: number; duplicates: number; errors: string[] };
 };
@@ -84,12 +85,12 @@ async function startRun(now: Date) {
     slug: PROVIDER,
     baseUrl: "https://api.headcountlabs.com",
     apiEndpoint: "/v1/jobs",
-    syncFrequencyHours: 6,
+    syncFrequencyHours: RUN_EVERY_HOURS,
   }).onConflictDoNothing();
 
   const running = sql`${jobProviders.authConfig}->>'runningSince'`;
   const [provider] = await db.update(jobProviders)
-    .set({ authConfig: sql`COALESCE(${jobProviders.authConfig}, '{}'::jsonb) || jsonb_build_object('runningSince', ${now.toISOString()}::text)` })
+    .set({ syncFrequencyHours: RUN_EVERY_HOURS, authConfig: sql`COALESCE(${jobProviders.authConfig}, '{}'::jsonb) || jsonb_build_object('runningSince', ${now.toISOString()}::text)` })
     .where(and(
       eq(jobProviders.slug, PROVIDER),
       eq(jobProviders.isActive, true),
@@ -254,9 +255,16 @@ async function closeJobs(providerId: string, externalIds: string[], now: Date) {
   return ids.length;
 }
 
-export async function getHeadcountLastRun() {
+export async function getHeadcountStatus() {
   const [provider] = await getDb().select({ state: jobProviders.authConfig }).from(jobProviders).where(eq(jobProviders.slug, PROVIDER)).limit(1);
-  return (provider?.state as SyncState | null | undefined)?.lastRun ?? null;
+  const state = (provider?.state ?? {}) as SyncState;
+  const started = state.runningSince ? new Date(state.runningSince) : null;
+  return {
+    lastRun: state.lastRun ?? null,
+    runningSince: started && Date.now() - started.getTime() < LOCK_MS ? started : null,
+    cutOff: Boolean(started && Date.now() - started.getTime() >= LOCK_MS),
+    recordsThisMonth: state.usage?.month === new Date().toISOString().slice(0, 7) ? state.usage.records : 0,
+  };
 }
 
 /** Brings in new jobs, mostly from Nigeria, and takes closed ones off the site. */
@@ -271,11 +279,24 @@ export async function syncHeadcountJobs(): Promise<HeadcountSyncResult> {
   const db = getDb();
   const { id: providerId } = run;
   const state: SyncState = { ...run.state };
+  const month = now.toISOString().slice(0, 7);
+  const usage = state.usage?.month === month ? { ...state.usage } : { month, records: 0 };
+  state.usage = usage;
   let stopped = false;
+
+  function countRecords(amount: number) {
+    result.recordsUsed += amount;
+    usage.records += amount;
+  }
 
   /** Runs one part. A problem in it is noted and the other parts still go on. */
   async function part(name: string, work: () => Promise<void>) {
     if (stopped) return;
+    if (usage.records >= MONTHLY_RECORDS) {
+      stopped = true;
+      result.errors.push("The free records for this month are used up. Updates start again next month.");
+      return;
+    }
     try {
       await work();
     } catch (error) {
@@ -289,34 +310,29 @@ export async function syncHeadcountJobs(): Promise<HeadcountSyncResult> {
     const countryIds = new Map((await db.select({ id: countries.id, code: countries.code }).from(countries)).map(({ id, code }) => [code.toUpperCase(), id]));
 
     const save = async (page: HeadcountJob[], country: string) => {
-      result.recordsUsed += page.length;
+      countRecords(page.length);
       const found = page.map((job) => normalizeHeadcountJob(job, country, now)).filter((job) => job !== null);
       result.notUsable += page.length - found.length;
       await saveJobs({ providerId, owner, countryIds, found, now, result });
     };
 
     const home = { country: HOME_COUNTRY, currentness: "current", sort: "updated", limit: String(PAGE_SIZE) };
-    // There is no place in the list yet until a first read has worked.
-    let pagesLeft = state.cursor === undefined ? FIRST_HOME_PAGES : HOME_PAGES;
+    let pagesLeft = HOME_PAGES;
 
     if (state.checkedAt) {
       const since = state.checkedAt;
       let checked = true;
       await part("New jobs in Nigeria", async () => {
         checked = false;
-        let cursor: string | null = null;
-        for (let count = 0; count < MAX_NEW_PAGES; count++) {
-          const page: Awaited<ReturnType<typeof listHeadcountJobs>> = await listHeadcountJobs({ ...home, updated_since: since, ...(cursor ? { cursor } : {}) });
-          pagesLeft--;
-          await save(page.data, HOME_COUNTRY);
-          cursor = page.next_cursor;
-          if (!cursor) break;
-        }
+        pagesLeft--;
+        // Any past the first page are picked up when all of Nigeria is read again.
+        const page = await listHeadcountJobs({ ...home, updated_since: since });
+        await save(page.data, HOME_COUNTRY);
         checked = true;
       });
       await part("Closed jobs in Nigeria", async () => {
         const page = await listHeadcountJobIds({ country: HOME_COUNTRY, currentness: "not_current", sort: "updated", updated_since: since, limit: String(PAGE_SIZE) });
-        result.recordsUsed += page.data.length;
+        countRecords(page.data.length);
         result.closed = await closeJobs(providerId, page.data.map(({ job_id }) => job_id), now);
       });
       if (checked && !stopped) state.checkedAt = now.toISOString();

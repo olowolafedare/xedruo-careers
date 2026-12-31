@@ -20,7 +20,7 @@
     }
   },
   "triggers": {
-    "crons": ["0 */6 * * *"]
+    "crons": ["17 */2 * * *"]
   },
   "vars": {
     "HIREUO_APP_ORIGIN": "https://hireuo.xedruo.com"

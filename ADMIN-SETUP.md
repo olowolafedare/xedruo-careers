@@ -48,7 +48,7 @@ Headcount Labs doesn't send jobs to the site. The site fetches them with your AP
 3. Make sure the Worker also has a secret named `CRON_SECRET` (any long random text):
    `npx wrangler secret put CRON_SECRET`
 4. Deploy the site with `npm run deploy`.
-5. Open `/admin/feeds` and press **Update now**. After that it runs by itself every 6 hours.
+5. Open `/admin/feeds` and press **Update now**. After that it runs by itself every 2 hours. Each run adds up to about 380 jobs.
 6. When the new jobs are showing, open the Neon SQL Editor and run `scripts/remove-whatjobs.sql`.
 7. Delete the old `WHATJOBS_...` settings from the Worker.
 
