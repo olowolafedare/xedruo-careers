@@ -15,9 +15,11 @@ const HOME_COUNTRY = "NG";
  * The free plan gives 100,000 records a month. At one run every 6 hours, the
  * most a run can use is 800 records: 500 for Nigeria, 100 for closed jobs in
  * Nigeria and 200 for the other countries. That is 99,200 in a 31-day month.
+ * The first run that works reads more of Nigeria, so the site fills up straight away.
  */
 const PAGE_SIZE = 100;
 const HOME_PAGES = 5;
+const FIRST_HOME_PAGES = 12;
 const MAX_NEW_PAGES = 2;
 const COUNTRIES_PER_RUN = 5;
 const JOBS_PER_COUNTRY = 40;
@@ -47,6 +49,8 @@ type SyncState = {
   readStartedAt?: string;
   nextCountry?: number;
   runningSince?: string | null;
+  /** What the last run did, for the admin. */
+  lastRun?: { at: string; created: number; updated: number; closed: number; notUsable: number; duplicates: number; errors: string[] };
 };
 
 export type HeadcountSyncResult = {
@@ -132,7 +136,7 @@ async function saveJobs(input: {
     }).from(jobProviderMappings)
       .innerJoin(jobs, eq(jobProviderMappings.hireuoJobId, jobs.id))
       .where(and(eq(jobProviderMappings.providerId, providerId), inArray(jobProviderMappings.externalJobId, found.map(({ externalId }) => externalId)))),
-    // The same job may already be here from WhatJobs or from the employer.
+    // The same job may already be here from the employer.
     db.select({ title: jobs.title, companyName: sql<string | null>`COALESCE(${jobs.companyName}, ${companies.name})`, location: jobs.location })
       .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id))
       .where(and(
@@ -250,6 +254,11 @@ async function closeJobs(providerId: string, externalIds: string[], now: Date) {
   return ids.length;
 }
 
+export async function getHeadcountLastRun() {
+  const [provider] = await getDb().select({ state: jobProviders.authConfig }).from(jobProviders).where(eq(jobProviders.slug, PROVIDER)).limit(1);
+  return (provider?.state as SyncState | null | undefined)?.lastRun ?? null;
+}
+
 /** Brings in new jobs, mostly from Nigeria, and takes closed ones off the site. */
 export async function syncHeadcountJobs(): Promise<HeadcountSyncResult> {
   const now = new Date();
@@ -287,7 +296,8 @@ export async function syncHeadcountJobs(): Promise<HeadcountSyncResult> {
     };
 
     const home = { country: HOME_COUNTRY, currentness: "current", sort: "updated", limit: String(PAGE_SIZE) };
-    let pagesLeft = HOME_PAGES;
+    // There is no place in the list yet until a first read has worked.
+    let pagesLeft = state.cursor === undefined ? FIRST_HOME_PAGES : HOME_PAGES;
 
     if (state.checkedAt) {
       const since = state.checkedAt;
@@ -331,6 +341,8 @@ export async function syncHeadcountJobs(): Promise<HeadcountSyncResult> {
           }
           await save(page.data, HOME_COUNTRY);
           state.cursor = page.next_cursor;
+          // Kept after every page, so a run that is cut off carries on from here.
+          await db.update(jobProviders).set({ authConfig: { ...state } }).where(eq(jobProviders.id, providerId));
           if (!state.cursor) break;
         }
       });
@@ -350,6 +362,8 @@ export async function syncHeadcountJobs(): Promise<HeadcountSyncResult> {
   } catch (error) {
     result.errors.push(error instanceof Error ? error.message : String(error));
   } finally {
+    const { created, updated, closed, notUsable, duplicates, errors } = result;
+    state.lastRun = { at: now.toISOString(), created, updated, closed, notUsable, duplicates, errors: errors.slice(0, 5).map((error) => error.slice(0, 300)) };
     await db.update(jobProviders)
       .set({ authConfig: { ...state, runningSince: null }, updatedAt: new Date(), ...(result.recordsUsed ? { lastSyncedAt: now } : {}) })
       .where(eq(jobProviders.id, providerId));

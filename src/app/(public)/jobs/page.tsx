@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { and, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
-import { AlertTriangle, ArrowRight, BriefcaseBusiness, MapPin, Search } from "lucide-react";
+import { and, count, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
+import { AlertTriangle, ArrowLeft, ArrowRight, BriefcaseBusiness, MapPin, Search } from "lucide-react";
 
 import BrandLogo from "@/src/components/shared/brand-logo";
 import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import { BrowseLinks, toLinks } from "@/src/features/jobs/components/job-landing";
-import { getCategoryLinks, getCountryLinks, isOpenJob, placeFilter } from "@/src/lib/seo/job-pages";
+import { getCategoryLinks, getCountryLinks, isOpenJob, placeFilter, readPage } from "@/src/lib/seo/job-pages";
 import { JobDataCredit } from "@/src/features/jobs/components/job-data-credit";
 import { companies, countries, jobs, jobProviderMappings } from "@/src/lib/db/schema";
 
@@ -18,6 +18,8 @@ import {
 } from "@/src/lib/hireuo-jobs";
 
 export const instant = false;
+
+const JOBS_PER_PAGE = 48;
 
 const employmentTypes: Record<string, string> = {
   "Full-time": "full_time",
@@ -50,6 +52,7 @@ export default async function JobsPage({
     salaryMin?: string;
     salaryMax?: string;
     country?: string;
+    page?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -157,8 +160,21 @@ export default async function JobsPage({
   }[] = [];
 
   let error = false;
+  let total = 0;
+  let page = readPage(params.page);
 
   try {
+    const [counted] = await db
+      .select({ value: count() })
+      .from(jobs)
+      .leftJoin(companies, eq(jobs.companyId, companies.id))
+      .leftJoin(jobProviderMappings, and(
+        eq(jobProviderMappings.providerId, jobs.providerId),
+        eq(jobProviderMappings.externalJobId, jobs.externalJobId),
+      ))
+      .where(and(...conditions));
+    total = counted?.value ?? 0;
+    page = Math.min(page, Math.max(1, Math.ceil(total / JOBS_PER_PAGE)));
     results = await db
       .select({
         id: jobs.id,
@@ -181,14 +197,27 @@ export default async function JobsPage({
         eq(jobProviderMappings.externalJobId, jobs.externalJobId),
       ))
       .where(and(...conditions))
-      .orderBy(desc(jobs.createdAt))
-      .limit(100);
+      .orderBy(desc(jobs.createdAt), jobs.id)
+      .limit(JOBS_PER_PAGE)
+      .offset((page - 1) * JOBS_PER_PAGE);
   } catch (err) {
     console.error("Public jobs query failed:", err);
     error = true;
   }
 
   const verified = await getVerifiedCompanyIds(results.map((job) => job.badge_company_id));
+
+  const pages = Math.max(1, Math.ceil(total / JOBS_PER_PAGE));
+  const pageLink = (target: number) => {
+    const next = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (typeof value === "string" && value && key !== "page") next.set(key, value);
+    }
+    if (target > 1) next.set("page", String(target));
+    const text = next.toString();
+    return text ? `/jobs?${text}` : "/jobs";
+  };
+  const pageButton = "inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-bold text-[#0B1B3D] transition hover:border-blue-200 hover:text-[#1746D1]";
 
   // Build country options for the selector
   const countryOptions = allCountries.map((c) => ({
@@ -394,7 +423,7 @@ export default async function JobsPage({
           <>
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-semibold text-[#475569]">
-                {results.length} open role{results.length === 1 ? "" : "s"}
+                {total.toLocaleString("en")} open role{total === 1 ? "" : "s"}
                 {query ? (
                   <span className="text-[#94A3B8]"> for “{query}”</span>
                 ) : null}
@@ -463,6 +492,13 @@ export default async function JobsPage({
               </Link>
             ))}
             </div>
+            {pages > 1 && (
+              <nav aria-label="Pages" className="mt-6 flex items-center justify-center gap-4">
+                {page > 1 && <Link href={pageLink(page - 1)} rel="prev" className={pageButton}><ArrowLeft size={16} aria-hidden="true" />Previous</Link>}
+                <span className="text-sm font-semibold tabular-nums text-[#64748B]">Page {page} of {pages.toLocaleString("en")}</span>
+                {page < pages && <Link href={pageLink(page + 1)} rel="next" className={pageButton}>Next<ArrowRight size={16} aria-hidden="true" /></Link>}
+              </nav>
+            )}
           </>
         ) : (
           <section className="mt-8 rounded-2xl border border-dashed border-[#CFDDF4] bg-white px-6 py-16 text-center">
@@ -491,8 +527,7 @@ export default async function JobsPage({
         )}
 
         <p className="mt-6 text-xs font-medium text-[#94A3B8]">
-          Showing up to 100 recent published roles · New opportunities are added
-          every week
+          Newest roles first · New opportunities are added every day
         </p>
         <BrowseLinks groups={[
           { title: "Jobs by category", links: toLinks(categoryLinks, "/jobs/category", 24) },

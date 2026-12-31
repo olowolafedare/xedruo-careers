@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { and, count, desc, eq, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/src/lib/db";
 import {
   companies,
   companyMemberships,
+  jobProviderMappings,
   jobs,
 } from "@/src/lib/db/schema";
 import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
+import { placeFilter } from "@/src/lib/seo/job-pages";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
 import {
@@ -20,9 +22,6 @@ import {
 import {
   parseJobInput,
 } from "@/src/features/jobs/schemas/job-schema";
-import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
-import { normalizeWhatJobsJob } from "@/src/lib/integrations/whatjobs/normalizer";
-import { whatjobsConfig } from "@/src/lib/integrations/whatjobs/config";
 
 const JOB_CREATION_ROLES = [
   "owner",
@@ -41,159 +40,6 @@ function createJobSlug(title: string) {
     .slice(0, 150);
 
   return `${base || "job"}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
-interface ProviderJobResult {
-  id: string;
-  slug: string;
-  title: string;
-  description: string;
-  requirements: string | null;
-  responsibilities: string | null;
-  location: string | null;
-  employment_type: string;
-  workplace_type: string;
-  created_at: Date;
-  company: {
-    id: string;
-    name: string;
-    slug: string;
-    verified?: boolean;
-  };
-  provider_id: string | null;
-  external_job_url: string | null;
-  application_url: string | null;
-  source_country: string | null;
-  source_publisher_id: string | null;
-}
-
-function mapDbJobToProviderJobResult(
-  row: {
-    id: string;
-    slug: string;
-    title: string;
-    description: string;
-    requirements: string | null;
-    responsibilities: string | null;
-    location: string | null;
-    employment_type: string;
-    workplace_type: string;
-    created_at: Date;
-    company: { id: string; name: string; slug: string } | null;
-    provider_id: string | null;
-    external_job_url: string | null;
-    application_url: string | null;
-  },
-  sourceCountry: string | null,
-): ProviderJobResult {
-  const company = row.company ?? { id: "", name: "Company not disclosed", slug: "company-not-disclosed" };
-  return {
-    ...row,
-    company,
-    source_country: sourceCountry,
-    source_publisher_id: null,
-  };
-}
-
-async function fetchWhatJobsLive(
-  countryCode: string | "all",
-  keyword?: string,
-  location?: string,
-  page: number = 1,
-  limit: number = 50,
-): Promise<{
-  jobs: ProviderJobResult[];
-  total: number;
-  countryResults: Array<{
-    countryCode: string;
-    success: boolean;
-    jobCount: number;
-    error?: string;
-  }>;
-}> {
-  const allJobs: ProviderJobResult[] = [];
-  const countryResults: Array<{
-    countryCode: string;
-    success: boolean;
-    jobCount: number;
-    error?: string;
-  }> = [];
-
-  const countriesToQuery =
-    countryCode === "all"
-      ? whatjobsConfig.getConfiguredCountries()
-      : [countryCode];
-
-  for (const cc of countriesToQuery) {
-    const publisherId = whatjobsConfig.getPublisherId(cc);
-    if (!publisherId) {
-      countryResults.push({
-        countryCode: cc,
-        success: false,
-        jobCount: 0,
-        error: "No publisher ID configured",
-      });
-      continue;
-    }
-
-    try {
-      const { response } = await whatjobsClient.searchJobs(cc, {
-        keyword,
-        location,
-        limit,
-        page,
-      });
-
-      const providerJobs = (response.data ?? []).map(job => {
-        const normalized = normalizeWhatJobsJob(job, cc, publisherId);
-        return {
-          id: `wj-${normalized.sourceCountry}-${normalized.externalId}`,
-          slug: normalized.externalId,
-          title: normalized.title,
-          description: normalized.description,
-          requirements: normalized.requirements ?? null,
-          responsibilities: normalized.responsibilities ?? null,
-          location: normalized.location,
-          employment_type: normalized.employmentType,
-          workplace_type: normalized.workplaceType,
-          created_at: normalized.publishedAt,
-          company: {
-            id: `wj-${normalized.sourceCountry}`,
-            name: normalized.companyName,
-            slug: normalized.companyName
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, "-")
-              .slice(0, 100),
-          },
-          provider_id: "whatjobs",
-          external_job_url: normalized.externalUrl,
-          application_url: normalized.applicationUrl ?? null,
-          source_country: normalized.sourceCountry,
-          source_publisher_id: normalized.sourcePublisherId,
-        };
-      });
-
-      allJobs.push(...providerJobs);
-      countryResults.push({
-        countryCode: cc,
-        success: true,
-        jobCount: providerJobs.length,
-      });
-    } catch (error) {
-      countryResults.push({
-        countryCode: cc,
-        success: false,
-        jobCount: 0,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  return {
-    jobs: allJobs,
-    total: allJobs.length,
-    countryResults,
-  };
 }
 
 export async function GET(request: NextRequest) {
@@ -241,22 +87,32 @@ export async function GET(request: NextRequest) {
       .set({ status: "closed", updatedAt: now })
       .where(and(eq(jobs.status, "published"), lte(jobs.expiresAt, now)));
 
-    const dbConditions = [eq(jobs.status, "published")];
+    const conditions = [eq(jobs.status, "published")];
+    const contains = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 
-    if (providerFilter) {
-      dbConditions.push(eq(jobs.providerId, providerFilter));
+    if (providerFilter) conditions.push(sql`${jobs.providerId}::text = ${providerFilter}`);
+    if (countryFilter && countryFilter !== "all") conditions.push(await placeFilter(countryFilter));
+    if (keyword) {
+      conditions.push(or(
+        ilike(jobs.title, contains(keyword)),
+        ilike(jobs.description, contains(keyword)),
+        ilike(jobs.companyName, contains(keyword)),
+        ilike(companies.name, contains(keyword)),
+      )!);
     }
+    if (location) conditions.push(ilike(jobs.location, contains(location)));
 
-    if (countryFilter && countryFilter !== "all") {
-      dbConditions.push(eq(jobs.countryId, countryFilter));
-    }
-    const [totalResult, dbJobRows] = await Promise.all([
+    const joinMapping = and(
+      eq(jobProviderMappings.providerId, jobs.providerId),
+      eq(jobProviderMappings.externalJobId, jobs.externalJobId),
+    );
+    const [[totalRow], rows] = await Promise.all([
       db
         .select({ total: count() })
         .from(jobs)
         .leftJoin(companies, eq(jobs.companyId, companies.id))
-        .where(and(...dbConditions)),
-
+        .leftJoin(jobProviderMappings, joinMapping)
+        .where(and(...conditions)),
       db
         .select({
           id: jobs.id,
@@ -272,6 +128,7 @@ export async function GET(request: NextRequest) {
           provider_id: jobs.providerId,
           external_job_url: jobs.originalJobUrl,
           application_url: jobs.applicationUrl,
+          source_country: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
           badge_company_id: jobBadgeCompanyId,
           company: {
             id: companies.id,
@@ -281,98 +138,23 @@ export async function GET(request: NextRequest) {
         })
         .from(jobs)
         .leftJoin(companies, eq(jobs.companyId, companies.id))
-        .where(and(...dbConditions))
-        .orderBy(desc(jobs.createdAt))
+        .leftJoin(jobProviderMappings, joinMapping)
+        .where(and(...conditions))
+        .orderBy(desc(jobs.createdAt), jobs.id)
         .limit(pageSize)
         .offset(from),
     ]);
 
-    const dbTotal = totalResult[0]?.total ?? 0;
-
-    // Map DB rows to provider job result shape
-    const verified = await getVerifiedCompanyIds(dbJobRows.map((row) => row.badge_company_id));
-    const dbJobs: ProviderJobResult[] = dbJobRows.map(({ badge_company_id, ...row }) => {
-      const job = mapDbJobToProviderJobResult(row, null);
-      return { ...job, company: { ...job.company, verified: badge_company_id !== null && verified.has(badge_company_id) } };
-    });
-
-    // Fetch live WhatJobs results when country filter is applied
-    let liveJobs: ProviderJobResult[] = [];
-    let liveTotal = 0;
-    let countryResults: Array<{
-      countryCode: string;
-      success: boolean;
-      jobCount: number;
-      error?: string;
-    }> = [];
-
-    if (countryFilter) {
-      const liveResult = await fetchWhatJobsLive(
-        countryFilter,
-        keyword,
-        location,
-        page,
-        pageSize,
-      );
-      liveJobs = liveResult.jobs;
-      liveTotal = liveResult.total;
-      countryResults = liveResult.countryResults;
-    }
-
-    // Merge DB jobs with live WhatJobs jobs, deduplicate by external identifier
-    const seen = new Set<string>();
-    const mergedJobs: ProviderJobResult[] = [];
-
-    // Add DB jobs first
-    for (const job of dbJobs) {
-      const dedupeKey = job.provider_id
-        ? `${job.provider_id}|${job.external_job_url ?? job.slug}`
-        : `hireuo|${job.id}`;
-      if (!seen.has(dedupeKey)) {
-        seen.add(dedupeKey);
-        mergedJobs.push(job);
-      }
-    }
-
-    // Add live WhatJobs jobs
-    for (const job of liveJobs) {
-      const dedupeKey = `whatjobs|${job.source_country}|${job.external_job_url ?? job.slug}`;
-      if (!seen.has(dedupeKey)) {
-        seen.add(dedupeKey);
-        mergedJobs.push(job);
-      }
-    }
-
-    // Apply keyword/location filtering on merged results (for live API results that
-    // may not have been filtered server-side by WhatJobs)
-    const filteredJobs = mergedJobs.filter((job) => {
-      if (keyword) {
-        const k = keyword.toLowerCase();
-        const matchesTitle = job.title.toLowerCase().includes(k);
-        const matchesDesc = job.description.toLowerCase().includes(k);
-        const matchesCompany = job.company.name.toLowerCase().includes(k);
-        if (!matchesTitle && !matchesDesc && !matchesCompany) {
-          return false;
-        }
-      }
-      if (location) {
-        const l = location.toLowerCase();
-        const matchesLocation = job.location
-          ?.toLowerCase()
-          .includes(l);
-        if (!matchesLocation) {
-          return false;
-        }
-      }
-      return true;
-    });
-
-    const total = filteredJobs.length;
-    const paginatedJobs = filteredJobs.slice(from, from + pageSize);
+    const total = totalRow?.total ?? 0;
+    const verified = await getVerifiedCompanyIds(rows.map((row) => row.badge_company_id));
 
     return NextResponse.json({
-      jobs: paginatedJobs.map((job) => ({
+      jobs: rows.map(({ badge_company_id, company, ...job }) => ({
         ...job,
+        company: {
+          ...(company ?? { id: "", name: "Company not disclosed", slug: "company-not-disclosed" }),
+          verified: badge_company_id !== null && verified.has(badge_company_id),
+        },
         city: job.location,
         state: null,
         country: job.source_country,
@@ -383,12 +165,6 @@ export async function GET(request: NextRequest) {
         total,
         totalPages: getTotalPages(total, pageSize),
       },
-      ...(countryFilter && {
-        country: countryFilter,
-        countryResults,
-        liveJobs: liveTotal,
-        dbJobs: dbTotal,
-      }),
     });
   } catch (error) {
     console.error("Unable to fetch jobs:", error);

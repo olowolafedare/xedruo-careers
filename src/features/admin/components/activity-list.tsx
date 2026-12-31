@@ -29,6 +29,7 @@ const sentences: Record<string, string> = {
   "company.renamed": "renamed their verified company",
   "profile.renamed": "changed the name on their verified profile",
   "job.approved": "approved a job",
+  "feed.updated": "updated a job feed",
   "job.rejected": "sent a job back",
   "job.taken_down": "took down a job",
   "submission.published": "published a submitted job",

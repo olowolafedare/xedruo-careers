@@ -37,3 +37,19 @@ No Paystack yet? Fill in **Bank transfer instructions** instead, and record each
 - Paid plans don't renew by themselves. People extend them from **Verification** in their profile.
 - Rejecting a paid request marks the payment **Refund due**. Send the money back in Paystack or at your bank, then press **Mark refunded**.
 - ID cards are kept in your private R2 bucket (`R2_BUCKET_NAME`), under `badge-documents/`.
+
+## 4. Turn on Headcount Labs jobs and remove WhatJobs
+
+Headcount Labs doesn't send jobs to the site. The site fetches them with your API key.
+
+1. Create an API key at https://api.headcountlabs.com/data/keys.
+2. Add it to your Cloudflare Worker as a secret, not in the code:
+   `npx wrangler secret put HEADCOUNTLABS_API_KEY`
+3. Make sure the Worker also has a secret named `CRON_SECRET` (any long random text):
+   `npx wrangler secret put CRON_SECRET`
+4. Deploy the site with `npm run deploy`.
+5. Open `/admin/feeds` and press **Update now**. After that it runs by itself every 6 hours.
+6. When the new jobs are showing, open the Neon SQL Editor and run `scripts/remove-whatjobs.sql`.
+7. Delete the old `WHATJOBS_...` settings from the Worker.
+
+If your Cloudflare build settings mention `scripts/inject-cron-worker.mjs`, take that part out. It is no longer needed.

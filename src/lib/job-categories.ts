@@ -3,7 +3,7 @@
  *
  * `titlePattern` is a PostgreSQL regular expression (\m = start of a word,
  * \M = end of a word). It places jobs nobody has categorised yet, such as older
- * posts and jobs imported from WhatJobs, by reading their title.
+ * posts and jobs imported from job feeds, by reading their title.
  */
 export type JobCategoryDefinition = {
   name: string;

@@ -30,7 +30,6 @@ import { generateBreadcrumbSchema, generateJobPostingSchema, toDescriptionHtml }
 import { JsonLd } from "@/src/lib/seo/json-ld";
 import { resolvePlace } from "@/src/lib/seo/places";
 import { BrowseLinks } from "./job-landing";
-import { whatjobsClient } from "@/src/lib/integrations/whatjobs/client";
 
 export default async function JobDetailPage({
   params,
@@ -262,20 +261,16 @@ export default async function JobDetailPage({
               {job.provider_id ? (
                 <>
                   <a
-                    href={isHeadcountJob
-                      ? job.applicationUrl ?? job.originalJobUrl ?? `/jobs/${job.slug}`
-                      : whatjobsClient.buildApplyUrl(job.applicationUrl ?? job.originalJobUrl ?? `/jobs/${job.slug}`)}
+                    href={job.applicationUrl ?? job.originalJobUrl ?? `/jobs/${job.slug}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full rounded-xl bg-[#1746D1] px-5 py-3.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] break-words flex items-center justify-center gap-2"
                   >
-                    {isHeadcountJob ? "Apply on original site" : "Apply on WhatJobs"}
+                    Apply on original site
                     <ExternalLink size={16} />
                   </a>
                   <p className="text-xs text-[#64748B] break-words">
-                    {isHeadcountJob
-                      ? "This opens the original advert, where you can read the full description and apply"
-                      : "You’ll be redirected to WhatJobs to complete your application."}
+                    This opens the original advert, where you can read the full description and apply
                   </p>
                 </>
               ) : (
