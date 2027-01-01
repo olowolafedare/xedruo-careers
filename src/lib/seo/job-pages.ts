@@ -16,7 +16,12 @@ export const PAGE_SIZE = 24;
 /** A city page with one or two jobs says too little for Google to list it. */
 export const MIN_CITY_JOBS = 3;
 
-export const isOpenJob = () => and(eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, new Date())))!;
+export const isOpenJob = () => and(
+  eq(jobs.status, "published"),
+  or(isNull(jobs.expiresAt), gt(jobs.expiresAt, new Date())),
+  // A deadline is a day, and the whole of that day still counts.
+  or(isNull(jobs.applicationDeadline), gt(jobs.applicationDeadline, new Date(Date.now() - 24 * 60 * 60 * 1000))),
+)!;
 export const isRemoteJob = eq(jobs.workplaceType, "remote");
 
 const sourceCountry = sql<string | null>`CASE WHEN ${jobProviderMappings.rawPayload}->>'sourceCountry' ~ '^[A-Za-z]{2}$' THEN upper(${jobProviderMappings.rawPayload}->>'sourceCountry') END`;

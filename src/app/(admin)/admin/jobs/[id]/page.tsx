@@ -3,14 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { count, desc, eq } from "drizzle-orm";
 
+import { saveApplicationEmail } from "@/src/features/admin/actions/delivery";
 import { approveJob, rejectJob, takeDownJob } from "@/src/features/admin/actions/jobs";
-import { ActionDialog } from "@/src/features/admin/components/action-dialog";
-import { Empty, Facts, Notice, PageHeader, Panel, StatusPill, buttonClass } from "@/src/features/admin/components/ui";
+import { ActionDialog, Field } from "@/src/features/admin/components/action-dialog";
+import { Empty, Facts, Notice, PageHeader, Panel, StatusPill, buttonClass, fieldClass } from "@/src/features/admin/components/ui";
 import { formatDate, formatDateTime, humanize, isUuid } from "@/src/features/admin/format";
 import { getActiveHold } from "@/src/lib/admin/holds";
+import { getApplyRoute } from "@/src/lib/applications/route";
+import { channelNames } from "@/src/lib/applications/source-support";
 import { requireStaff } from "@/src/lib/auth/require-staff";
 import { getDb } from "@/src/lib/db";
-import { accounts, applications, companies, jobProviders, jobs, jobStatusHistory } from "@/src/lib/db/schema";
+import { orIfMissing } from "@/src/lib/db/missing-table";
+import { accounts, applications, companies, jobApplicationSettings, jobProviders, jobs, jobStatusHistory } from "@/src/lib/db/schema";
 import { formatEmploymentType, formatJobPlace, formatSalary, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
 
 export const metadata: Metadata = { title: "Job" };
@@ -27,6 +31,10 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   ]);
   if (!row) notFound();
   const { job, company, source, poster } = row;
+  const [route, [settings]] = await Promise.all([
+    getApplyRoute(job),
+    orIfMissing(db.select({ email: jobApplicationSettings.applicationEmail }).from(jobApplicationSettings).where(eq(jobApplicationSettings.jobId, id)).limit(1), []),
+  ]);
   const isLive = job.status === "published";
   const sections = [["Description", job.description], ["Responsibilities", job.responsibilities], ["Requirements", job.requirements]] as const;
 
@@ -68,7 +76,22 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
               ["Closes", job.expiresAt ? formatDate(job.expiresAt) : "Not set"],
             ]} />
           </Panel>
-          <Panel title={`Applicants (${stages.reduce((sum, stage) => sum + stage.value, 0)})`}>{stages.length ? <Facts items={stages.map((stage) => [humanize(stage.status), stage.value])} /> : <p className="text-sm text-[#64748B]">{job.providerId ? "People apply on the original site." : "Nobody has applied yet."}</p>}</Panel>
+          <Panel
+            title="How people apply"
+            action={can("applications.manage") && (
+              <ActionDialog action={saveApplicationEmail} fields={{ id }} label={settings?.email ? "Change email" : "Add email"} title="Where should applications go?" description="Use this only when the employer has agreed to get applications from Hireuo at this address. They will receive people's CVs." confirm="Save">
+                <Field label="Employer's email" hint="Leave it empty to stop sending applications by email."><input name="email" type="email" maxLength={254} defaultValue={settings?.email ?? ""} className={fieldClass} /></Field>
+              </ActionDialog>
+            )}
+          >
+            <Facts items={[
+              ["On Hireuo", route.kind === "hireuo" ? "Yes" : "No, the employer can't receive applications from here"],
+              ["Employer reads them in", route.kind === "hireuo" && route.inWorkspace && "Their Hireuo workspace"],
+              ["Also sent to", route.kind === "hireuo" && route.delivery && channelNames[route.delivery.channel]],
+              ["Email address", settings?.email],
+            ]} />
+          </Panel>
+          <Panel title={`Applicants (${stages.reduce((sum, stage) => sum + stage.value, 0)})`}>{stages.length ? <Facts items={stages.map((stage) => [humanize(stage.status), stage.value])} /> : <p className="text-sm text-[#64748B]">Nobody has applied yet.</p>}</Panel>
           <Panel title="History" flush>{history.length ? <ul className="divide-y divide-[#E2E8F0]">{history.map((entry) => <li key={entry.id} className="border-[#E2E8F0] px-5 py-3 text-sm"><p className="font-semibold text-[#0B1B3D]">{entry.from ? `${humanize(entry.from)} to ${humanize(entry.to).toLowerCase()}` : humanize(entry.to)}</p>{entry.note && <p className="mt-0.5 break-words text-[#475569]">{entry.note}</p>}<p className="mt-0.5 text-xs text-[#64748B]">{entry.by ?? "System"}, {formatDateTime(entry.at)}</p></li>)}</ul> : <Empty title="No staff decisions yet" />}</Panel>
         </div>
       </div>

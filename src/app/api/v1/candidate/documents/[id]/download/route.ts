@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { getDb } from "@/src/lib/db";
+import { orIfMissing } from "@/src/lib/db/missing-table";
 import {
+  applicationDocuments,
   applications,
   candidateDocuments,
   candidateProfiles,
@@ -76,6 +78,7 @@ export const GET = withCentralAuthErrors(async function GET(
             and(
               eq(applications.candidateAccountId, document.accountId),
               eq(jobs.companyId, membership.companyId),
+              isNull(jobs.providerId),
             ),
           )
           .limit(1);
@@ -87,11 +90,30 @@ export const GET = withCentralAuthErrors(async function GET(
             .where(eq(candidateProfiles.accountId, document.accountId))
             .limit(1);
 
-          // A private profile keeps the document vault closed, but the hiring
-          // team can still read the resume that came with the application.
+          const [sent] = await orIfMissing(
+            db
+              .select({ id: applicationDocuments.id })
+              .from(applicationDocuments)
+              .innerJoin(applications, eq(applicationDocuments.applicationId, applications.id))
+              .innerJoin(jobs, eq(applications.jobId, jobs.id))
+              .where(
+                and(
+                  eq(applicationDocuments.documentId, document.id),
+                  eq(jobs.companyId, membership.companyId),
+                  isNull(jobs.providerId),
+                ),
+              )
+              .limit(1),
+            [],
+          );
+
+          // A private profile keeps the document vault closed, but the hiring team can still
+          // read a resume and every file sent with an application to them. ID documents and
+          // files made for other employers are never shown.
           canView =
-            profile?.discoverable === true ||
-            document.documentType === "resume";
+            Boolean(sent) ||
+            document.documentType === "resume" ||
+            (document.documentType === "certificate" && profile?.discoverable === true);
         }
       }
     }

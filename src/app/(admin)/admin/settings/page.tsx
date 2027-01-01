@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { saveAnnouncement, saveBadgeSettings, saveJobSettings } from "@/src/features/admin/actions/badges";
+import { saveAnnouncement, saveApplicationLinks, saveBadgeSettings, saveJobSettings } from "@/src/features/admin/actions/badges";
 import { ActionForm, Check, Field } from "@/src/features/admin/components/action-dialog";
 import { PageHeader, Panel, Pill, fieldClass } from "@/src/features/admin/components/ui";
 import { getSiteSettings } from "@/src/lib/admin/settings";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   await requireStaffWith("settings.manage");
-  const { badges, jobs, announcement } = await getSiteSettings();
+  const { badges, jobs, applications, announcement } = await getSiteSettings();
   return (
     <>
       <PageHeader title="Settings">Changes apply to the whole site as soon as you save.</PageHeader>
@@ -38,6 +38,11 @@ export default async function SettingsPage() {
           <Panel title="Job review">
             <ActionForm action={saveJobSettings} save="Save job review">
               <Field label="When an employer publishes a job" hint="Jobs that are already live stay live."><select name="review" defaultValue={jobs.review} className={fieldClass}><option value="off">It goes live straight away</option><option value="unverified">Staff approve it, unless the company has the blue badge</option><option value="all">Staff approve every job</option></select></Field>
+            </ActionForm>
+          </Panel>
+          <Panel title="Applications">
+            <ActionForm action={saveApplicationLinks} save="Save applications setting">
+              <Check name="advertLink" defaultChecked={applications.advertLink}>When a job can&apos;t be applied for on Hireuo, link to the original advert. Untick this to send nobody to another site. Those jobs then can&apos;t be applied for at all.</Check>
             </ActionForm>
           </Panel>
           <Panel title="Announcement">

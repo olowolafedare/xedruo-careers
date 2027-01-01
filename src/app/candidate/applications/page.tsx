@@ -9,7 +9,8 @@ import { PageHeader } from "@/src/components/candidate/page-header";
 import { requireUser } from "@/src/lib/auth/require-user";
 import { describeStatus, getStageIndex } from "@/src/lib/candidate/application-stages";
 import { getDb } from "@/src/lib/db";
-import { applications, companies, jobs, messages } from "@/src/lib/db/schema";
+import { isMissingTable } from "@/src/lib/db/missing-table";
+import { applicationDeliveries, applications, companies, jobs, messages } from "@/src/lib/db/schema";
 import { formatJobPlace } from "@/src/lib/hireuo-jobs";
 
 export default async function ApplicationsPage() {
@@ -34,6 +35,11 @@ export default async function ApplicationsPage() {
     db.select({ total: count() }).from(messages).where(and(eq(messages.recipientAccountId, account.id), isNull(messages.readAt))),
   ]);
 
+  // Shown on its box, because this is the one thing that can go wrong after sending.
+  const undelivered = new Set(rows.length ? await db.select({ id: applicationDeliveries.applicationId }).from(applicationDeliveries)
+    .innerJoin(applications, eq(applicationDeliveries.applicationId, applications.id))
+    .where(and(eq(applications.candidateAccountId, account.id), eq(applicationDeliveries.status, "failed"), sql`${applicationDeliveries.target}->>'only' = 'true'`))
+    .then((found) => found.map(({ id }) => id), (error) => { if (isMissingTable(error)) return []; throw error; }) : []);
   const list = rows.map((row) => ({ ...row, stage: getStageIndex(row.status), ...describeStatus(row.status) }));
   const active = list.filter(({ stage }) => stage >= 0);
   const ended = list.filter(({ stage }) => stage < 0);
@@ -55,7 +61,8 @@ export default async function ApplicationsPage() {
               lines={[application.companyName || "Company not disclosed", application.workplaceType === "remote" ? "Remote" : formatJobPlace(application.location)]}
               ended={application.stage < 0}
               step={application.stage < 0 ? undefined : application.stage + 1}
-              status={application.label}
+              status={undelivered.has(application.id) ? "Not delivered yet" : application.label}
+              urgent={undelivered.has(application.id)}
             />
           ))}
         </BoxGrid>

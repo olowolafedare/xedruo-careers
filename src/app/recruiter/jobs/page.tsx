@@ -19,6 +19,7 @@ import {
   formatJobLocation,
   formatWorkplaceType,
 } from "@/src/lib/hireuo-jobs";
+import { isOwnJob } from "@/src/app/recruiter/_lib/own-jobs";
 
 export default async function RecruiterJobsPage({
   searchParams,
@@ -38,7 +39,7 @@ export default async function RecruiterJobsPage({
     db
       .select({ total: count() })
       .from(jobs)
-      .where(eq(jobs.companyId, company.id)),
+      .where(isOwnJob(company.id)),
 
     db
       .select({
@@ -53,7 +54,7 @@ export default async function RecruiterJobsPage({
       })
       .from(jobs)
       .leftJoin(applications, eq(applications.jobId, jobs.id))
-      .where(eq(jobs.companyId, company.id))
+      .where(isOwnJob(company.id))
       .groupBy(jobs.id)
       .orderBy(desc(jobs.createdAt))
       .limit(to - from + 1)
@@ -116,6 +117,14 @@ export default async function RecruiterJobsPage({
                       dateStyle: "medium",
                     })}
                   </p>
+                  {["owner", "admin", "hr_manager"].includes(membership.role) && job.status !== "archived" && (
+                    <Link
+                      href={`/recruiter/jobs/${job.id}/questions`}
+                      className="mr-4 mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#1746D1] hover:underline"
+                    >
+                      Application form
+                    </Link>
+                  )}
                   {canManageJobs && job.status === "draft" && (
                     <Link
                       href={`/recruiter/jobs/new?draft=${job.id}`}

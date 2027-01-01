@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
-import { ArrowLeft, Banknote, BriefcaseBusiness, Clock, ExternalLink, House, MapPin, TrendingUp, type LucideIcon } from "lucide-react";
+import { notFound, redirect } from "next/navigation";
+import { and, eq, sql } from "drizzle-orm";
+import { ArrowLeft, Banknote, BriefcaseBusiness, Clock, House, MapPin, TrendingUp, type LucideIcon } from "lucide-react";
 
 import { getDb } from "@/src/lib/db";
 import {
@@ -17,7 +17,10 @@ import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
 import { getCurrentSession } from "@/src/lib/auth/session-store";
 import { formatEmploymentType, formatJobPlace, formatSalary, formatWorkplaceType } from "@/src/lib/hireuo-jobs";
-import ApplyButton from "@/src/app/(public)/jobs/[slug]/apply-button";
+import ApplyPanel from "@/src/app/(public)/jobs/[slug]/apply-panel";
+import { getSiteSettings } from "@/src/lib/admin/settings";
+import { getJobState } from "@/src/lib/applications/job-state";
+import { getApplyRoute } from "@/src/lib/applications/route";
 import SaveButton from "@/src/app/(public)/jobs/[slug]/save-button";
 import CompatibilityBadge from "@/src/components/shared/compatibility-badge";
 import { loadCandidateProfileForMatching, readSavedScores } from "@/src/lib/ai/job-matching-service";
@@ -65,6 +68,8 @@ export default async function JobDetailPage({
     salaryCurrency: jobs.salaryCurrency,
     experienceLevel: jobs.experienceLevel,
     status: jobs.status,
+    companyId: jobs.companyId,
+    applicationDeadline: jobs.applicationDeadline,
     created_at: jobs.createdAt,
     published_at: jobs.publishedAt,
     expires_at: jobs.expiresAt,
@@ -91,27 +96,30 @@ export default async function JobDetailPage({
       eq(jobProviderMappings.providerId, jobs.providerId),
       eq(jobProviderMappings.externalJobId, jobs.externalJobId),
     ))
-    .where(and(
-    isId ? eq(jobs.id, slug) : eq(jobs.slug, slug),
-    eq(jobs.status, "published"),
-    or(isNull(jobs.expiresAt), gt(jobs.expiresAt, new Date())),
-  )).limit(1);
+    .where(isId ? eq(jobs.id, slug) : eq(jobs.slug, slug)).limit(1);
 
-  if (!job) notFound();
+  // Closed and paused jobs stay readable, so people who applied or saved a link see what happened.
+  const state = job ? getJobState({ ...job, publishedAt: job.published_at, expiresAt: job.expires_at }) : "hidden";
+  if (!job || state === "hidden") notFound();
+  // Older links open the form this way.
+  if (apply === "1" && state === "open") redirect(`/jobs/${job.slug}/apply`);
+  const [route, settings] = await Promise.all([
+    getApplyRoute({ id: job.id, companyId: job.companyId, providerId: job.provider_id, applicationUrl: job.applicationUrl, originalJobUrl: job.originalJobUrl }),
+    getSiteSettings(),
+  ]);
   const isVerified = (await getVerifiedCompanyIds([job.badge_company_id])).size > 0;
   const current = await getCurrentSession();
-  let applied = false;
+  let applicationId: string | null = null;
   let saved = false;
   if (current?.account) {
     const [application, savedJob] = await Promise.all([
       db.select({ id: applications.id }).from(applications).where(and(eq(applications.jobId, job.id), eq(applications.candidateAccountId, current.account.id))).limit(1),
       db.select({ id: savedJobs.id }).from(savedJobs).where(and(eq(savedJobs.jobId, job.id), eq(savedJobs.accountId, current.account.id))).limit(1),
     ]);
-    applied = application.length > 0;
+    applicationId = application[0]?.id ?? null;
     saved = savedJob.length > 0;
   }
   const internalDetail = `/candidate/jobs/${job.slug}?returnTo=${encodeURIComponent(backTo)}`;
-  const actionReturnTo = internal ? `${internalDetail}&apply=1` : `/jobs/${job.slug}?apply=1`;
   const [candidateProfile] = internal && current?.account
     ? await db.select({
         onboardingCompleted: candidateProfiles.onboardingCompleted,
@@ -154,7 +162,7 @@ export default async function JobDetailPage({
   // Google must be told the real employer and country. When one isn't known, the job
   // is left out of its job search instead of being listed with a wrong one.
   const isRemote = job.workplace_type === "remote";
-  const jobPostingSchema = !internal && isHireuoOwned && employer && place ? generateJobPostingSchema({
+  const jobPostingSchema = !internal && state === "open" && isHireuoOwned && employer && place ? generateJobPostingSchema({
     title: job.title,
     description: toDescriptionHtml([
       { text: job.description },
@@ -184,6 +192,7 @@ export default async function JobDetailPage({
     datePosted: (job.published_at ?? job.created_at).toISOString(),
     validThrough: job.expires_at?.toISOString(),
     jobId: job.id,
+    directApply: route.kind === "hireuo",
   }) : null;
 
   const trail = [
@@ -252,38 +261,24 @@ export default async function JobDetailPage({
           </dl>
         </header>
         <aside className="h-fit min-w-0 space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <div className="min-w-0">
-            <h2 className="font-bold text-[#0B1B3D] break-words">Interested in this role?</h2>
-            <p className="mt-1.5 text-sm leading-6 text-[#64748B] break-words">Submit your application to let the hiring team know you&apos;re interested</p>
-          </div>
+          <ApplyPanel
+            state={state}
+            route={route}
+            slug={job.slug}
+            employer={job.company_name || "This employer"}
+            applicationId={applicationId}
+            showAdvertLink={settings.applications.advertLink}
+            closesOn={job.applicationDeadline}
+          />
           {canUseCandidateActions ? (
             <div className="space-y-3 min-w-0">
-              {job.provider_id ? (
-                <>
-                  <a
-                    href={job.applicationUrl ?? job.originalJobUrl ?? `/jobs/${job.slug}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full rounded-xl bg-[#1746D1] px-5 py-3.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] break-words flex items-center justify-center gap-2"
-                  >
-                    Apply on original site
-                    <ExternalLink size={16} />
-                  </a>
-                  <p className="text-xs text-[#64748B] break-words">
-                    This opens the original advert, where you can read the full description and apply
-                  </p>
-                </>
-              ) : (
-                <ApplyButton jobId={job.id} jobSlug={job.slug} applied={applied} applyOnLoad={apply === "1"} returnTo={actionReturnTo} />
-              )}
               <SaveButton jobId={job.id} initiallySaved={saved} returnTo={internal ? internalDetail : "/applicant"} />
             </div>
           ) : (
             <Link href={`/applicant?next=${encodeURIComponent(internalDetail)}`} className="block rounded-xl bg-blue-50 px-4 py-3 text-center text-sm font-bold text-[#1746D1] transition hover:bg-blue-100 break-words">
-              Complete your candidate profile to apply
+              Complete your candidate profile to save jobs
             </Link>
           )}
-          <p className="text-xs leading-5 text-[#94A3B8] break-words">Track your application from your candidate workspace</p>
         </aside>
         <article className="min-w-0 space-y-7 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-8 lg:col-start-1">
           <section>

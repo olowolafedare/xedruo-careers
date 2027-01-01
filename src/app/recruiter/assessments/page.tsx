@@ -13,6 +13,7 @@ import { getDb } from "@/src/lib/db";
 import { jobs, jobQuestions } from "@/src/lib/db/schema";
 import { requireRecruiter } from "../_lib/context";
 import { Pagination } from "@/src/components/recruiter/pagination";
+import { isOwnJob } from "@/src/app/recruiter/_lib/own-jobs";
 
 export default async function RecruiterAssessmentsPage({
   searchParams,
@@ -32,7 +33,7 @@ export default async function RecruiterAssessmentsPage({
     db
       .select({ total: count() })
       .from(jobs)
-      .where(eq(jobs.companyId, company.id)),
+      .where(isOwnJob(company.id)),
 
     db
       .select({
@@ -43,7 +44,7 @@ export default async function RecruiterAssessmentsPage({
       })
       .from(jobs)
       .leftJoin(jobQuestions, eq(jobQuestions.jobId, jobs.id))
-      .where(eq(jobs.companyId, company.id))
+      .where(isOwnJob(company.id))
       .groupBy(jobs.id)
       .orderBy(desc(jobs.createdAt))
       .limit(to - from + 1)

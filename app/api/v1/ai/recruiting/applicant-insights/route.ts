@@ -60,7 +60,7 @@ export const POST = withCentralAuthErrors(async function POST(
       .from(jobs)
       .where(eq(jobs.id, application.jobId))
       .limit(1);
-    if (!job) {
+    if (!job || job.providerId) {
       return NextResponse.json({ error: "Job not found." }, { status: 404 });
     }
 

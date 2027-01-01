@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/src/lib/db";
 import { applications, interviews, jobs, notifications } from "@/src/lib/db/schema";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
@@ -38,7 +38,7 @@ export const PATCH = withCentralAuthErrors(async function PATCH(
     }).from(interviews)
       .innerJoin(applications, eq(interviews.applicationId, applications.id))
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
-      .where(eq(interviews.id, interviewId))
+      .where(and(eq(interviews.id, interviewId), isNull(jobs.providerId)))
       .limit(1);
     if (!row) return NextResponse.json({ error: "Interview not found." }, { status: 404 });
 

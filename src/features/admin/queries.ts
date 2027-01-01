@@ -8,12 +8,14 @@ import { orIfMissing } from "@/src/lib/db/missing-table";
 import {
   accounts,
   adminHolds,
+  applicationDeliveries,
   applications,
   auditLogs,
   badgeApplications,
   badgePayments,
   candidateProfiles,
   companies,
+  employerIntegrations,
   jobs,
   recruiterProfiles,
   submittedJobs,
@@ -40,13 +42,16 @@ async function total(table: PgTable, where?: SQL) {
 }
 
 export async function getQueueCounts(): Promise<QueueCounts> {
-  const [badges, waitingCompanies, waitingJobs, submissions] = await Promise.all([
+  const [badges, waitingCompanies, waitingJobs, submissions, undelivered, boards] = await Promise.all([
     orIfMissing(total(badgeApplications, eq(badgeApplications.status, "submitted")), 0),
     total(companies, inArray(companies.verificationStatus, [...waitingCompanyStatuses])),
     total(jobs, eq(jobs.status, "pending_review")),
     orIfMissing(total(submittedJobs, inArray(submittedJobs.status, [...waitingSubmissionStatuses])), 0),
+    // Applications the employer can't see anywhere, and boards waiting for a check.
+    orIfMissing(total(applicationDeliveries, and(eq(applicationDeliveries.status, "failed"), sql`${applicationDeliveries.target}->>'only' = 'true'`)), 0),
+    orIfMissing(total(employerIntegrations, eq(employerIntegrations.importedJobs, "requested")), 0),
   ]);
-  return { badges, companies: waitingCompanies, jobs: waitingJobs, submissions };
+  return { badges, companies: waitingCompanies, jobs: waitingJobs, submissions, delivery: undelivered + boards };
 }
 
 const DAYS = 30;

@@ -4,6 +4,7 @@ import { and, count, eq } from "drizzle-orm";
 import { requireRecruiter } from "../_lib/context";
 import { getDb } from "@/src/lib/db";
 import { applications, jobs } from "@/src/lib/db/schema";
+import { isOwnJob } from "@/src/app/recruiter/_lib/own-jobs";
 
 const stages = [
   "submitted",
@@ -41,13 +42,13 @@ export default async function RecruiterAnalyticsPage() {
     db
       .select({ total: count() })
       .from(jobs)
-      .where(eq(jobs.companyId, company.id)),
+      .where(isOwnJob(company.id)),
     db
       .select({ total: count() })
       .from(jobs)
       .where(
         and(
-          eq(jobs.companyId, company.id),
+          isOwnJob(company.id),
           eq(jobs.status, "published"),
         ),
       ),
@@ -58,7 +59,7 @@ export default async function RecruiterAnalyticsPage() {
       })
       .from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
-      .where(eq(jobs.companyId, company.id))
+      .where(isOwnJob(company.id))
       .groupBy(applications.status),
   ]);
 

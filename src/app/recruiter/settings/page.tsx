@@ -1,9 +1,24 @@
 import Link from "next/link";
 
+import { eq } from "drizzle-orm";
+
+import { RecruitmentSystem } from "@/src/features/applications/recruitment-system-form";
+import { getDb } from "@/src/lib/db";
+import { orIfMissing } from "@/src/lib/db/missing-table";
+import { employerIntegrations } from "@/src/lib/db/schema";
 import { requireRecruiter } from "../_lib/context";
+
+const systemNames = { greenhouse: "Greenhouse", lever: "Lever", webhook: "Another system (webhook)" };
 
 export default async function RecruiterSettingsPage() {
   const { company, membership } = await requireRecruiter();
+  const [system] = await orIfMissing(
+    getDb().select({
+      provider: employerIntegrations.provider, board: employerIntegrations.board, endpointUrl: employerIntegrations.endpointUrl,
+      importedJobs: employerIntegrations.importedJobs, lastDeliveredAt: employerIntegrations.lastDeliveredAt, lastError: employerIntegrations.lastError,
+    }).from(employerIntegrations).where(eq(employerIntegrations.companyId, company.id)).limit(1),
+    [],
+  );
 
   return (
     <div className="space-y-7">
@@ -55,6 +70,29 @@ export default async function RecruiterSettingsPage() {
         >
           Edit company profile
         </Link>
+      </section>
+
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8">
+        <h2 className="font-bold text-[#0B1B3D]">Recruitment system</h2>
+        <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[#64748B]">
+          People apply on Hireuo and you can read every application here. Connect your own system to get a copy there too
+        </p>
+        {["owner", "admin"].includes(membership.role) ? (
+          <RecruitmentSystem
+            saved={system ? {
+              provider: system.provider,
+              name: systemNames[system.provider],
+              where: system.board ?? system.endpointUrl ?? "",
+              importedJobs: system.importedJobs,
+              lastDelivered: system.lastDeliveredAt?.toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }) ?? null,
+              lastError: system.lastError,
+            } : null}
+          />
+        ) : (
+          <p className="mt-5 border-t border-[#E2E8F0] pt-5 text-sm text-[#475569]">
+            {system ? `Connected to ${systemNames[system.provider]}. ` : "Nothing is connected. "}An owner or admin of the company can change this.
+          </p>
+        )}
       </section>
     </div>
   );

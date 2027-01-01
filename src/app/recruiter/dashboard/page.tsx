@@ -14,6 +14,7 @@ import { orIfMissing } from "@/src/lib/db/missing-table";
 import { getLatestApplication, getVerifiedCompanyIds } from "@/src/lib/badges/store";
 import { getDb } from "@/src/lib/db";
 import { applications, jobs } from "@/src/lib/db/schema";
+import { isOwnJob } from "@/src/app/recruiter/_lib/own-jobs";
 
 export default async function RecruiterDashboardPage() {
   const { company, membership } = await requireRecruiter();
@@ -38,14 +39,14 @@ export default async function RecruiterDashboardPage() {
     db
       .select({ value: count() })
       .from(jobs)
-      .where(eq(jobs.companyId, company.id)),
+      .where(isOwnJob(company.id)),
 
     db
       .select({ value: count() })
       .from(jobs)
       .where(
         and(
-          eq(jobs.companyId, company.id),
+          isOwnJob(company.id),
           eq(jobs.status, "published"),
         ),
       ),
@@ -54,7 +55,7 @@ export default async function RecruiterDashboardPage() {
       .select({ value: count() })
       .from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
-      .where(eq(jobs.companyId, company.id)),
+      .where(isOwnJob(company.id)),
 
     db
       .select({ value: count() })
@@ -62,7 +63,7 @@ export default async function RecruiterDashboardPage() {
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
       .where(
         and(
-          eq(jobs.companyId, company.id),
+          isOwnJob(company.id),
           inArray(applications.status, ["under_review", "interview"]),
         ),
       ),
@@ -75,7 +76,7 @@ export default async function RecruiterDashboardPage() {
         createdAt: jobs.createdAt,
       })
       .from(jobs)
-      .where(eq(jobs.companyId, company.id))
+      .where(isOwnJob(company.id))
       .orderBy(desc(jobs.createdAt))
       .limit(4),
   ]);

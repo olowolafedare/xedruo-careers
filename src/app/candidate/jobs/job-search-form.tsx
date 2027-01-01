@@ -20,7 +20,7 @@ export default function JobSearchForm({
   experienceLevels,
   sortOptions,
 }: {
-  values: { q: string; location: string; workplace: string; category: string; type: string; experience: string; sort: string };
+  values: { q: string; location: string; workplace: string; category: string; type: string; experience: string; sort: string; applyHere: boolean };
   categories: JobCategoryOption[];
   workplaceTypes: Option[];
   employmentTypes: Option[];
@@ -36,6 +36,7 @@ export default function JobSearchForm({
     categories.find(({ id }) => id === values.category)?.name,
     labelOf(employmentTypes, values.type),
     labelOf(experienceLevels, values.experience),
+    values.applyHere && "Apply on Hireuo",
   ].filter(Boolean);
 
   function close() {
@@ -83,7 +84,7 @@ export default function JobSearchForm({
 
       {!open && active.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-1 text-xs font-semibold">
-          {active.map((label) => <span key={label} className="max-w-full truncate rounded-lg bg-blue-50 px-2.5 py-1.5 text-[#1746D1]">{label}</span>)}
+          {active.map((label) => <span key={String(label)} className="max-w-full truncate rounded-lg bg-blue-50 px-2.5 py-1.5 text-[#1746D1]">{label}</span>)}
           <Link href="/candidate/jobs" className="px-1 py-1.5 text-[#64748B] underline underline-offset-4 hover:text-[#0B1B3D]">Clear</Link>
         </div>
       )}
@@ -124,6 +125,10 @@ export default function JobSearchForm({
             </select>
           </label>
         </div>
+        <label className="mt-4 flex min-h-10 cursor-pointer items-center gap-3 text-sm font-semibold text-[#0B1B3D]">
+          <input type="checkbox" name="apply" value="hireuo" defaultChecked={values.applyHere} className="size-5 shrink-0 accent-[#1746D1]" />
+          Only jobs I can apply for on Hireuo
+        </label>
         <div className="mt-4 flex gap-3">
           <button className="flex-1 rounded-xl bg-[#1746D1] px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] sm:flex-none">Search jobs</button>
           <Link href="/candidate/jobs" className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm font-semibold text-[#64748B] hover:text-[#0B1B3D]">Clear</Link>

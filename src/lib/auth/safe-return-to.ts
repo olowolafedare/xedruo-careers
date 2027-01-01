@@ -20,7 +20,7 @@ const FIXED_DESTINATIONS = new Set([
   "/jobs",
 ]);
 
-const JOB_DESTINATION = /^\/jobs\/[A-Za-z0-9-]+(?:\?apply=1)?$/;
+const JOB_DESTINATION = /^\/jobs\/[A-Za-z0-9-]+(?:\/apply|\?apply=1)?$/;
 
 function isAllowedDestination(value: string) {
   return FIXED_DESTINATIONS.has(value) || JOB_DESTINATION.test(value);

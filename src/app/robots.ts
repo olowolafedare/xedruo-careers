@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
           "/recruiter",
           "/admin",
           "/admin-access",
+          "/jobs/*/apply",
           "/api/",
           "/api",
           "/portal-selection",

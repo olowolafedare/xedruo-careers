@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { getDb } from "@/src/lib/db";
 import {
@@ -67,7 +67,7 @@ export const PATCH = withCentralAuthErrors(async function PATCH(
       })
       .from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
-      .where(eq(applications.id, applicationId))
+      .where(and(eq(applications.id, applicationId), isNull(jobs.providerId)))
       .limit(1);
 
     if (!application) {

@@ -5,13 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity, BadgeCheck, BriefcaseBusiness, Building2, ChartColumn, CreditCard, FileInput, FileText, LayoutDashboard, LogOut,
-  Menu, Rss, Search, Settings, ShieldCheck, Users, X, type LucideIcon,
+  Menu, Rss, Search, Send, Settings, ShieldCheck, Users, X, type LucideIcon,
 } from "lucide-react";
 
 import ThemeToggle from "@/src/components/shared/theme-toggle";
 import { Toaster } from "./action-dialog";
 
-export type QueueCounts = { badges: number; companies: number; jobs: number; submissions: number };
+export type QueueCounts = { badges: number; companies: number; jobs: number; submissions: number; delivery: number };
 type Item = { href: string; label: string; icon: LucideIcon; count?: keyof QueueCounts; superOnly?: boolean };
 
 const groups: { title?: string; items: Item[] }[] = [
@@ -31,6 +31,7 @@ const groups: { title?: string; items: Item[] }[] = [
       { href: "/admin/job-report", label: "Job report", icon: ChartColumn },
       { href: "/admin/users", label: "Users", icon: Users },
       { href: "/admin/applications", label: "Applications", icon: FileText },
+      { href: "/admin/delivery", label: "Delivery", icon: Send, count: "delivery" },
       { href: "/admin/payments", label: "Payments", icon: CreditCard },
       { href: "/admin/activity", label: "Activity log", icon: Activity },
     ],

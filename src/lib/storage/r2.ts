@@ -77,7 +77,7 @@ function buildContentDisposition(fileName: string) {
 async function createFileUrl(
   bucketName: string,
   key: string,
-  options?: { downloadName?: string },
+  options?: { downloadName?: string; expiresIn?: number },
 ) {
   return getSignedUrl(
     getClient(),
@@ -92,7 +92,7 @@ async function createFileUrl(
           }
         : {}),
     }),
-    { expiresIn: 300 },
+    { expiresIn: options?.expiresIn ?? 300 },
   );
 }
 
@@ -132,7 +132,7 @@ export async function downloadPrivateFile(key: string) {
 
 export async function createPrivateFileUrl(
   key: string,
-  options?: { downloadName?: string },
+  options?: { downloadName?: string; expiresIn?: number },
 ) {
   return createFileUrl(getDefaultBucketName(), key, options);
 }

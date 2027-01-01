@@ -22,6 +22,7 @@ import { ApplicationStage } from "@/src/components/recruiter/application-stage";
 import { Pagination } from "@/src/components/recruiter/pagination";
 import { Avatar } from "@/src/components/shared/avatar";
 import { createProfilePictureUrl } from "@/src/lib/storage/r2";
+import { isOwnJob } from "@/src/app/recruiter/_lib/own-jobs";
 
 const columns = [
   "submitted",
@@ -49,7 +50,7 @@ export default async function RecruiterPipelinePage({
   const shortlistedOnly = stageParam === "shortlisted";
   const { from, to } = getPageRange(page, DEFAULT_PAGE_SIZE);
   const db = getDb();
-  const applicationConditions = [eq(jobs.companyId, company.id)];
+  const applicationConditions = [isOwnJob(company.id)];
   if (shortlistedOnly) {
     applicationConditions.push(eq(applications.status, "shortlisted"));
   }

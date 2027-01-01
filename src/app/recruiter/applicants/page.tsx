@@ -22,6 +22,7 @@ import { ApplicationStage } from "@/src/components/recruiter/application-stage";
 import { Pagination } from "@/src/components/recruiter/pagination";
 import { Avatar } from "@/src/components/shared/avatar";
 import { createProfilePictureUrl } from "@/src/lib/storage/r2";
+import { isOwnJob } from "@/src/app/recruiter/_lib/own-jobs";
 
 export default async function RecruiterApplicantsPage({
   searchParams,
@@ -40,7 +41,7 @@ export default async function RecruiterApplicantsPage({
       .select({ total: count() })
       .from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
-      .where(eq(jobs.companyId, company.id)),
+      .where(isOwnJob(company.id)),
 
     db
       .select({
@@ -62,7 +63,7 @@ export default async function RecruiterApplicantsPage({
           candidateProfiles.accountId,
         ),
       )
-      .where(eq(jobs.companyId, company.id))
+      .where(isOwnJob(company.id))
       .orderBy(desc(applications.submittedAt))
       .limit(to - from + 1)
       .offset(from),

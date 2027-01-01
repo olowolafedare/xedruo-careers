@@ -23,6 +23,8 @@ const badgeSettings = z.object({
   transferInstructions: z.string().catch(""),
 });
 const jobSettings = z.object({ review: z.enum(["off", "unverified", "all"]).catch("off") });
+/** Whether a job that can't be applied for here still links to the employer's own advert. */
+const applicationSettings = z.object({ advertLink: z.boolean().catch(true) });
 const announcementSettings = z.object({
   enabled: z.boolean().catch(false),
   message: z.string().catch(""),
@@ -31,6 +33,7 @@ const announcementSettings = z.object({
 
 export type BadgeSettings = z.infer<typeof badgeSettings>;
 export type JobSettings = z.infer<typeof jobSettings>;
+export type ApplicationSettings = z.infer<typeof applicationSettings>;
 export type AnnouncementSettings = z.infer<typeof announcementSettings>;
 
 export const getSiteSettings = cache(async function getSiteSettings() {
@@ -42,13 +45,14 @@ export const getSiteSettings = cache(async function getSiteSettings() {
   return {
     badges: badgeSettings.parse(saved.get("badges") ?? {}),
     jobs: jobSettings.parse(saved.get("jobs") ?? {}),
+    applications: applicationSettings.parse(saved.get("applications") ?? {}),
     announcement: announcementSettings.parse(saved.get("announcement") ?? {}),
   };
 });
 
 export async function saveSiteSetting(
-  key: "badges" | "jobs" | "announcement",
-  value: BadgeSettings | JobSettings | AnnouncementSettings,
+  key: "badges" | "jobs" | "applications" | "announcement",
+  value: BadgeSettings | JobSettings | ApplicationSettings | AnnouncementSettings,
   accountId: string,
 ) {
   const row = { value: value as Record<string, unknown>, updatedBy: accountId, updatedAt: new Date() };

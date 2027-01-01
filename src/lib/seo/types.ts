@@ -10,6 +10,7 @@ export interface JobPostingSchema {
   };
   datePosted: string;
   validThrough?: string;
+  directApply?: boolean;
   employmentType: "FULL_TIME" | "PART_TIME" | "CONTRACTOR" | "TEMPORARY" | "INTERN" | "OTHER";
   hiringOrganization: {
     "@type": "Organization";

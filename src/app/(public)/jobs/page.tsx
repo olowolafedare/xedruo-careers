@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, BriefcaseBusiness, MapPin, Search
 import BrandLogo from "@/src/components/shared/brand-logo";
 import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
+import { getOnHireuoCondition } from "@/src/lib/applications/route";
 import { getDb } from "@/src/lib/db";
 import { BrowseLinks, toLinks } from "@/src/features/jobs/components/job-landing";
 import { getCategoryLinks, getCountryLinks, isOpenJob, placeFilter, readPage } from "@/src/lib/seo/job-pages";
@@ -46,6 +47,7 @@ export default async function JobsPage({
   searchParams: Promise<{
     q?: string;
     location?: string;
+    apply?: string;
     industry?: string;
     type?: string;
     experience?: string;
@@ -65,7 +67,9 @@ export default async function JobsPage({
   const salaryMin = Number(params.salaryMin);
   const salaryMax = Number(params.salaryMax);
   const country = /^[A-Za-z]{2}$/.test(params.country ?? "") ? params.country!.toUpperCase() : "";
+  const applyHere = params.apply === "hireuo";
   const hasFilters = Boolean(
+    applyHere ||
     query ||
       location ||
       industry ||
@@ -87,7 +91,9 @@ export default async function JobsPage({
     .where(eq(countries.isActive, true))
     .orderBy(countries.name);
 
+  const onHireuo = await getOnHireuoCondition();
   const conditions = [isOpenJob()];
+  if (applyHere) conditions.push(onHireuo);
   const countryJobs = country ? await placeFilter(country) : null;
   if (countryJobs) conditions.push(countryJobs);
   const [categoryLinks, countryLinks] = await Promise.all([getCategoryLinks(), getCountryLinks()]);
@@ -157,6 +163,7 @@ export default async function JobsPage({
     badge_company_id: string | null;
     source_country?: string | null;
     source_provider?: string | null;
+    on_hireuo: boolean;
   }[] = [];
 
   let error = false;
@@ -189,6 +196,7 @@ export default async function JobsPage({
         badge_company_id: jobBadgeCompanyId,
         source_country: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`,
         source_provider: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceProvider'`,
+        on_hireuo: onHireuo,
       })
       .from(jobs)
       .leftJoin(companies, eq(jobs.companyId, companies.id))
@@ -382,6 +390,11 @@ export default async function JobsPage({
             </label>
           </div>
 
+          <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm font-semibold text-[#0B1B3D] sm:col-span-2 lg:col-span-3">
+            <input type="checkbox" name="apply" value="hireuo" defaultChecked={applyHere} className="size-5 shrink-0 accent-[#1746D1]" />
+            Only jobs I can apply for on Hireuo
+          </label>
+
           <button className="group inline-flex items-center justify-center gap-2 rounded-xl bg-[#1746D1] px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8] active:scale-[0.99] lg:col-span-3">
             Search jobs
             <ArrowRight
@@ -481,6 +494,7 @@ export default async function JobsPage({
                 </p>
 
                 <p className="mt-auto pt-3.5 text-[11px] font-medium text-[#94A3B8]">
+                  {job.on_hireuo && <span className="font-bold text-[#1746D1]">Apply on Hireuo · </span>}
                   {job.workplace_type
                     ? `${formatWorkplaceType(job.workplace_type)} · `
                     : ""}

@@ -42,6 +42,8 @@ test("auth return destinations allow job application continuation but reject ext
     getSafeAuthReturnTo("/applicant?next=%2Fjobs%2Frole-123%3Fapply%3D1"),
     "/applicant?next=%2Fjobs%2Frole-123%3Fapply%3D1",
   );
+  assert.equal(getSafeAuthReturnTo("/jobs/product-manager-123/apply"), "/jobs/product-manager-123/apply");
+  assert.equal(getSafeAuthReturnTo("/jobs/product-manager-123/other"), "/start");
   assert.equal(getSafeAuthReturnTo("//attacker.example"), "/start");
   assert.equal(getSafeAuthReturnTo("/jobs/%2f%2fattacker"), "/start");
   assert.equal(getSafeAuthReturnTo("/jobs/role-123?next=https://attacker.example"), "/start");
@@ -153,87 +155,47 @@ test("post-auth destination sends completed candidates to their profile instead 
   );
 });
 
-test("application API rejects unauthenticated requests using the HIREUO session guard", async () => {
-  const { POST } = loadWithMocks(
-    "../src/app/api/v1/applications/route.ts",
-    {
-      "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
-      "drizzle-orm": { and: () => ({}), desc: () => ({}), eq: () => ({}) },
-      "@/src/lib/db": { getDb: () => { throw new Error("Database should not be queried"); } },
-      "@/src/lib/db/schema": {},
-      "@/src/lib/auth/require-api-user": { requireApiUser: async () => null },
-      "@/src/lib/auth/central-auth-response": { withCentralAuthErrors: (handler) => handler },
+function loadApplicationsRoute({ account, submit }) {
+  const finished = [];
+  const { POST } = loadWithMocks("../src/app/api/v1/applications/route.ts", {
+    "next/server": {
+      NextResponse: { json: (body, init) => Response.json(body, init) },
+      after: (work) => finished.push(work),
     },
-  );
+    "drizzle-orm": { desc: () => ({}), eq: () => ({}) },
+    "@/src/lib/db": { getDb: () => { throw new Error("Database should not be queried"); } },
+    "@/src/lib/db/schema": {},
+    "@/src/lib/applications/deliver": { finishApplication: async () => undefined },
+    "@/src/lib/applications/submit": { submitApplication: submit },
+    "@/src/lib/auth/require-api-user": { requireApiUser: async () => account && { account } },
+    "@/src/lib/auth/central-auth-response": { withCentralAuthErrors: (handler) => handler },
+  });
+  return { POST, finished };
+}
 
+test("application API rejects unauthenticated requests using the HIREUO session guard", async () => {
+  const { POST } = loadApplicationsRoute({ account: null, submit: () => { throw new Error("Must not submit"); } });
   const response = await POST({ json: async () => ({ job_id: "job-id" }) });
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "Authentication required" });
 });
 
-test("application API requires a completed candidate profile after authenticating the session", async () => {
-  const schema = {
-    applications: { id: "application.id", jobId: "application.jobId", candidateAccountId: "application.accountId" },
-    applicationStatusHistory: {},
-    candidateProfiles: { accountId: "candidate.accountId", onboardingCompleted: "candidate.onboardingCompleted" },
-    companyMemberships: {},
-    jobs: { id: "job.id", title: "job.title", companyId: "job.companyId", status: "job.status", expiresAt: "job.expiresAt", applicationDeadline: "job.applicationDeadline" },
-    notifications: {},
-  };
-  let inserted = false;
-  const db = {
-    select: () => {
-      let table;
-      const query = {
-        from(value) {
-          table = value;
-          return query;
-        },
-        where() {
-          return query;
-        },
-        limit: async () => {
-          if (table === schema.jobs) {
-            return [{
-              id: "job-id",
-              title: "Role",
-              companyId: "company-id",
-              status: "published",
-              expiresAt: new Date(Date.now() + 60_000),
-              applicationDeadline: null,
-            }];
-          }
-          if (table === schema.candidateProfiles) return [];
-          throw new Error("Unexpected table queried");
-        },
-      };
-      return query;
-    },
-    insert: () => {
-      inserted = true;
-      throw new Error("Application must not be inserted");
-    },
-  };
-
-  const { POST } = loadWithMocks(
-    "../src/app/api/v1/applications/route.ts",
-    {
-      "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
-      "drizzle-orm": { and: () => ({}), desc: () => ({}), eq: () => ({}) },
-      "@/src/lib/db": { getDb: () => db },
-      "@/src/lib/db/schema": schema,
-      "@/src/lib/auth/require-api-user": {
-        requireApiUser: async () => ({ account: { id: "account-id" } }),
-      },
-      "@/src/lib/auth/central-auth-response": { withCentralAuthErrors: (handler) => handler },
-    },
-  );
-
+test("application API passes refusals on and starts no delivery for them", async () => {
+  const body = { error: "Complete your candidate profile before applying.", code: "candidate_profile_required" };
+  const { POST, finished } = loadApplicationsRoute({ account: { id: "account-id" }, submit: async () => ({ status: 403, body }) });
   const response = await POST({ json: async () => ({ job_id: "job-id" }) });
   assert.equal(response.status, 403);
-  assert.deepEqual(await response.json(), {
-    error: "Complete your candidate profile before applying.",
-    code: "candidate_profile_required",
+  assert.deepEqual(await response.json(), body);
+  assert.equal(finished.length, 0);
+});
+
+test("application API answers first and delivers a saved application afterwards", async () => {
+  const { POST, finished } = loadApplicationsRoute({
+    account: { id: "account-id" },
+    submit: async (accountId) => ({ status: 201, body: { application: { id: "application-id", accountId } } }),
   });
-  assert.equal(inserted, false);
+  const response = await POST({ json: async () => ({ job_id: "job-id" }) });
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).application.accountId, "account-id");
+  assert.equal(finished.length, 1);
 });

@@ -46,7 +46,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           eq(companyMemberships.status, "active"),
           inArray(companyMemberships.role, ["owner", "admin", "hr_manager", "recruiter"]),
         ))
-        .where(eq(applications.candidateAccountId, current.account.id));
+        .where(and(eq(applications.candidateAccountId, current.account.id), isNull(jobs.providerId)));
     } else {
       const memberships = await db.select({ companyId: companyMemberships.companyId })
         .from(companyMemberships)
@@ -63,7 +63,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
           accountId: applications.candidateAccountId,
         }).from(applications)
           .innerJoin(jobs, eq(applications.jobId, jobs.id))
-          .where(inArray(jobs.companyId, companyIds));
+          .where(and(inArray(jobs.companyId, companyIds), isNull(jobs.providerId)));
       }
     }
     return NextResponse.json({ messages: result, contacts });
@@ -93,7 +93,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
       jobTitle: jobs.title,
     }).from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
-      .where(eq(applications.id, applicationId))
+      .where(and(eq(applications.id, applicationId), isNull(jobs.providerId)))
       .limit(1);
     if (!application) return NextResponse.json({ error: "Application not found." }, { status: 404 });
 

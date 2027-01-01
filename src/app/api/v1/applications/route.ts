@@ -1,14 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { after, NextResponse, type NextRequest } from "next/server";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/src/lib/db";
-import {
-  applications,
-  applicationStatusHistory,
-  candidateProfiles,
-  companyMemberships,
-  jobs,
-  notifications,
-} from "@/src/lib/db/schema";
+import { applications, jobs } from "@/src/lib/db/schema";
+import { finishApplication } from "@/src/lib/applications/deliver";
+import { submitApplication } from "@/src/lib/applications/submit";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
 
@@ -88,166 +83,19 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
     );
   }
 
-  if (
-    !body ||
-    typeof body !== "object" ||
-    !("job_id" in body) ||
-    typeof body.job_id !== "string" ||
-    !body.job_id.trim()
-  ) {
-    return NextResponse.json(
-      { error: "A valid job_id is required" },
-      { status: 400 },
-    );
-  }
-
-  const jobId = body.job_id.trim();
-
   try {
-    const db = getDb();
-
-    const [job] = await db
-      .select({
-        id: jobs.id,
-        title: jobs.title,
-        companyId: jobs.companyId,
-        status: jobs.status,
-        expiresAt: jobs.expiresAt,
-        applicationDeadline: jobs.applicationDeadline,
-      })
-      .from(jobs)
-      .where(eq(jobs.id, jobId))
-      .limit(1);
-
-    const now = new Date();
-    if (
-      !job ||
-      job.status !== "published" ||
-      !job.expiresAt ||
-      job.expiresAt <= now ||
-      (job.applicationDeadline !== null && job.applicationDeadline <= now)
-    ) {
-      return NextResponse.json(
-        { error: "This job is no longer accepting applications" },
-        { status: 404 },
-      );
+    const result = await submitApplication(current.account.id, body);
+    if (result.status === 201) {
+      const { id } = result.body.application;
+      // The applicant gets their answer now. Sending it on to the employer carries on behind it.
+      after(() => finishApplication(id));
     }
-
-    const [candidateProfile] = await db
-      .select({
-        onboardingCompleted: candidateProfiles.onboardingCompleted,
-      })
-      .from(candidateProfiles)
-      .where(eq(candidateProfiles.accountId, current.account.id))
-      .limit(1);
-
-    if (!candidateProfile?.onboardingCompleted) {
-      return NextResponse.json(
-        {
-          error: "Complete your candidate profile before applying.",
-          code: "candidate_profile_required",
-        },
-        { status: 403 },
-      );
-    }
-
-    const [existing] = await db
-      .select({ id: applications.id })
-      .from(applications)
-      .where(
-        and(
-          eq(applications.jobId, jobId),
-          eq(applications.candidateAccountId, current.account.id),
-        ),
-      )
-      .limit(1);
-
-    if (existing) {
-      return NextResponse.json(
-        { error: "You have already applied for this job" },
-        { status: 409 },
-      );
-    }
-
-    const [application] = await db
-      .insert(applications)
-      .values({
-        jobId,
-        candidateAccountId: current.account.id,
-        status: "submitted",
-      })
-      .returning({
-        id: applications.id,
-        job_id: applications.jobId,
-        status: applications.status,
-        applied_at: applications.submittedAt,
-      });
-
-    let applicationHistoryRecorded = true;
-    try {
-      await db.insert(applicationStatusHistory).values({
-        applicationId: application.id,
-        oldStatus: null,
-        newStatus: "submitted",
-        changedBy: current.account.id,
-      });
-    } catch (historyError) {
-      applicationHistoryRecorded = false;
-      console.error("Application saved, but initial status history recording failed:", historyError);
-    }
-
-    let employerNotificationsQueued = true;
-    try {
-      const members = await db
-        .select({ accountId: companyMemberships.accountId })
-        .from(companyMemberships)
-        .where(
-          and(
-            eq(companyMemberships.companyId, job.companyId),
-            eq(companyMemberships.status, "active"),
-          ),
-        );
-
-      if (members.length > 0) {
-        await db.insert(notifications).values(
-          members.map(({ accountId }) => ({
-            accountId,
-            type: "application_received",
-            title: "New application received",
-            message: `A candidate applied for ${job.title}.`,
-            entityType: "application",
-            entityId: application.id,
-            actionUrl: "/recruiter/applicants",
-          })),
-        );
-      }
-    } catch (notificationError) {
-      employerNotificationsQueued = false;
-      console.error("Application saved, but employer notification delivery failed:", notificationError);
-    }
-
-    return NextResponse.json(
-      { application, applicationHistoryRecorded, employerNotificationsQueued },
-      { status: 201 },
-    );
+    return NextResponse.json(result.body, { status: result.status });
   } catch (error) {
-  
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "23505"
-    ) {
-      return NextResponse.json(
-        { error: "You have already applied for this job" },
-        { status: 409 },
-      );
-    }
-
     console.error("Unable to submit application:", error);
 
     return NextResponse.json(
-      { error: "Unable to submit your application" },
+      { error: "We couldn't send your application. Nothing was sent, so you can try again." },
       { status: 500 },
     );
   }

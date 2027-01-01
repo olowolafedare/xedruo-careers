@@ -48,6 +48,7 @@ interface CandidateProfile {
 }
 
 interface Document {
+  label?: string;
   id: string;
   accountId: string;
   documentType: string;
@@ -100,6 +101,8 @@ interface CandidateProfileData {
   applications: Application[];
   applicationSpecificData: {
     answers: ApplicationAnswer[];
+    contact?: { reference: string; fullName: string; email: string; phone: string | null; location: string | null; linkedinUrl: string | null; portfolioUrl: string | null } | null;
+    delivery?: { channel: string; status: string } | null;
     statusHistory: StatusHistory[];
     applicationDocuments: Document[];
   } | null;
@@ -491,6 +494,31 @@ export default function CandidateProfileClient({
             {/* Application-Specific Data */}
             {applicationSpecificData && (
               <>
+                {applicationSpecificData.contact && (
+                  <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
+                    <h2 className="text-lg font-bold text-[#0B1B3D] flex items-center gap-2">
+                      <Mail size={20} className="text-[#1746D1]" />
+                      Sent with this application
+                    </h2>
+                    <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+                      {([
+                        ["Name", applicationSpecificData.contact.fullName],
+                        ["Email", applicationSpecificData.contact.email, `mailto:${applicationSpecificData.contact.email}`],
+                        ["Phone", applicationSpecificData.contact.phone, `tel:${applicationSpecificData.contact.phone?.replace(/[^+\d]/g, "")}`],
+                        ["Location", applicationSpecificData.contact.location],
+                        ["LinkedIn", applicationSpecificData.contact.linkedinUrl, applicationSpecificData.contact.linkedinUrl],
+                        ["Portfolio", applicationSpecificData.contact.portfolioUrl, applicationSpecificData.contact.portfolioUrl],
+                        ["Reference", applicationSpecificData.contact.reference],
+                        ["Your recruitment system", applicationSpecificData.delivery && ({ delivered: "Sent", failed: "Could not be sent. Check Settings" }[applicationSpecificData.delivery.status] ?? "Sending")],
+                      ] as [string, string | null | undefined, (string | null)?][]).filter(([, value]) => value).map(([label, value, href]) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="text-[#64748B]">{label}</dt>
+                          <dd className="mt-0.5 break-words font-semibold text-[#0B1B3D]">{href ? <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer nofollow" className="text-[#1746D1] hover:underline">{value}</a> : value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </section>
+                )}
                 {applicationSpecificData.answers.length > 0 && (
                   <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs">
                     <h2 className="text-lg font-bold text-[#0B1B3D] flex items-center gap-2">
@@ -502,7 +530,7 @@ export default function CandidateProfileClient({
                         <div key={answer.id} className="rounded-xl bg-[#F8FAFF] p-4">
                           <p className="text-sm font-semibold text-[#0B1B3D]">{answer.question}</p>
                           <p className="mt-2 text-sm text-[#475569] whitespace-pre-wrap">{answer.answer}</p>
-                          {answer.questionType === "single_choice" || answer.questionType === "multiple_choice" ? (
+                          {answer.options?.length ? (
                             <div className="mt-2 text-xs text-[#94A3B8]">
                               Options: {answer.options?.map((o) => o.label).join(", ")}
                             </div>
@@ -521,13 +549,13 @@ export default function CandidateProfileClient({
                     </h2>
                     <div className="mt-4 space-y-3">
                       {applicationSpecificData.applicationDocuments.map((doc) => (
-                        <div key={doc.id} className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-white p-3">
+                        <div key={`${doc.id}-${doc.label ?? ""}`} className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-white p-3">
                           <div className="flex items-center gap-3">
                             <div className="grid size-10 place-items-center rounded-xl bg-blue-50 text-[#1746D1]">
                               <FileText size={20} />
                             </div>
                             <div>
-                              <p className="font-medium text-[#0B1B3D]">{doc.originalName}</p>
+                              <p className="break-words font-medium text-[#0B1B3D]">{doc.label ? `${doc.label}: ` : ""}{doc.originalName}</p>
                               <p className="text-xs text-[#94A3B8]">
                                 {doc.mimeType} · {(doc.sizeBytes / 1024).toFixed(1)} KB · {formatDateOnly(doc.createdAt)}
                               </p>

@@ -120,6 +120,13 @@
       "when": 1798526362769,
       "tag": "0016_admin_and_badges",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798798438499,
+      "tag": "0017_on_site_applications",
+      "breakpoints": true
     }
   ]
 }

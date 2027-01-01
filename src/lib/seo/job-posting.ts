@@ -38,6 +38,8 @@ export interface JobPostingData {
   /** Left out for a job with no closing date. */
   validThrough?: string;
   jobId: string;
+  /** People apply on this page's own site. */
+  directApply?: boolean;
   originalUrl?: string;
   applicationUrl?: string;
 }
@@ -125,6 +127,7 @@ export function generateJobPostingSchema(data: JobPostingData): JobPostingSchema
     },
     datePosted: data.datePosted,
     ...(data.validThrough && { validThrough: data.validThrough }),
+    ...(data.directApply !== undefined && { directApply: data.directApply }),
     employmentType: employmentTypeMap[data.employmentType] || "OTHER",
     hiringOrganization: {
       "@type": "Organization",

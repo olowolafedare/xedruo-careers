@@ -5,6 +5,7 @@ import { ActionDialog } from "@/src/features/admin/components/action-dialog";
 import { updateHeadcountJobs } from "@/src/features/admin/actions/feeds";
 import { Cell, Empty, Facts, Notice, PageHeader, Panel, Pill, Row, Table } from "@/src/features/admin/components/ui";
 import { formatDateTime } from "@/src/features/admin/format";
+import { sourceSupport } from "@/src/lib/applications/source-support";
 import { requireStaff } from "@/src/lib/auth/require-staff";
 import { getDb } from "@/src/lib/db";
 import { jobProviders, jobs } from "@/src/lib/db/schema";
@@ -50,6 +51,9 @@ export default async function FeedsPage() {
             ["Left out", lastRun && `${lastRun.notUsable.toLocaleString("en")} with missing details, ${lastRun.duplicates.toLocaleString("en")} already here`],
           ]} />
         </div>
+      </Panel>
+      <Panel title="Which sources can take applications on Hireuo" flush>
+        <Table head={["Source", "On Hireuo", "How it works"]}>{sourceSupport.map((row) => <Row key={row.name}><Cell className="align-top font-bold text-[#0B1B3D]">{row.name}</Cell><Cell className="align-top"><Pill tone={row.tone}>{row.answer}</Pill></Cell><Cell className="min-w-80 max-w-2xl whitespace-normal leading-6">{row.detail}</Cell></Row>)}</Table>
       </Panel>
     </>
   );

@@ -297,7 +297,7 @@ export const applicationStatusHistory = pgTable(
 );
 export const candidateDocumentTypeEnum = pgEnum(
   "candidate_document_type",
-  ["resume", "identity_document", "certificate", "other"],
+  ["resume", "identity_document", "certificate", "other", "cover_letter"],
 );
 export const candidateDocuments = pgTable(
   "hireuo_candidate_documents",
@@ -1409,3 +1409,139 @@ export type BadgeApplicationStatus =
   | "rejected"
   | "withdrawn";
 export type BadgeDocumentKind = "id_front" | "id_back" | "business_certificate" | "supporting";
+
+// Applying on Hireuo. Everything here arrives with migration 0017.
+
+/** What an employer asks for on one job, and where its applications go. A job without a row uses the defaults. */
+export const jobApplicationSettings = pgTable(
+  "hireuo_job_application_settings",
+  {
+    jobId: uuid("job_id").primaryKey().references(() => jobs.id, { onDelete: "cascade" }),
+    resumeRule: text("resume_rule").$type<DocumentRule>().notNull().default("required"),
+    coverLetterRule: text("cover_letter_rule").$type<DocumentRule>().notNull().default("optional"),
+    documents: jsonb("documents").$type<RequestedDocument[]>().notNull().default([]),
+    /** Set by staff for an employer who takes applications by email. */
+    applicationEmail: text("application_email"),
+    /** The job's own number in the employer's recruitment system. */
+    externalPostingId: text("external_posting_id"),
+    updatedBy: uuid("updated_by").references(() => accounts.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("hireuo_job_application_settings_resume_valid", sql`${table.resumeRule} IN ('off', 'optional', 'required')`),
+    check("hireuo_job_application_settings_cover_valid", sql`${table.coverLetterRule} IN ('off', 'optional', 'required')`),
+  ],
+);
+/** An employer's own recruitment system, which applications are sent on to. */
+export const employerIntegrations = pgTable(
+  "hireuo_employer_integrations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    provider: text("provider").$type<IntegrationProvider>().notNull(),
+    /** The employer's name in the system's web addresses: a Greenhouse board or a Lever site. */
+    board: text("board"),
+    region: text("region").$type<"global" | "eu">().notNull().default("global"),
+    endpointUrl: text("endpoint_url"),
+    secretEncrypted: text("secret_encrypted").notNull(),
+    /** Whether staff confirmed the company owns the board, so imported jobs from it can use this connection. */
+    importedJobs: text("imported_jobs").$type<"not_requested" | "requested" | "approved" | "rejected">().notNull().default("not_requested"),
+    reviewedBy: uuid("reviewed_by").references(() => accounts.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    lastDeliveredAt: timestamp("last_delivered_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // One system for each company, so an application never goes to two places.
+    uniqueIndex("hireuo_employer_integrations_company_uidx").on(table.companyId),
+    uniqueIndex("hireuo_employer_integrations_board_uidx").on(table.provider, table.region, sql`lower(${table.board})`).where(sql`${table.importedJobs} = 'approved'`),
+    check("hireuo_employer_integrations_provider_valid", sql`${table.provider} IN ('greenhouse', 'lever', 'webhook')`),
+    check("hireuo_employer_integrations_region_valid", sql`${table.region} IN ('global', 'eu')`),
+    check("hireuo_employer_integrations_imported_valid", sql`${table.importedJobs} IN ('not_requested', 'requested', 'approved', 'rejected')`),
+    check("hireuo_employer_integrations_target_present", sql`(${table.provider} = 'webhook' AND ${table.endpointUrl} IS NOT NULL) OR (${table.provider} <> 'webhook' AND ${table.board} IS NOT NULL)`),
+  ],
+);
+/** What the applicant filled in, kept as it was sent even if their profile or the job's questions change later. */
+export const applicationSubmissions = pgTable(
+  "hireuo_application_submissions",
+  {
+    applicationId: uuid("application_id").primaryKey().references(() => applications.id, { onDelete: "cascade" }),
+    reference: text("reference").notNull().unique(),
+    fullName: text("full_name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    location: text("location"),
+    linkedinUrl: text("linkedin_url"),
+    portfolioUrl: text("portfolio_url"),
+    answers: jsonb("answers").$type<SubmittedAnswer[]>().notNull().default([]),
+    consents: jsonb("consents").$type<string[]>().notNull().default([]),
+    employerName: text("employer_name").notNull(),
+    consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
+    confirmationEmail: text("confirmation_email").$type<"pending" | "sent" | "failed" | "off">().notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_application_submissions_confirmation_idx").on(table.createdAt).where(sql`${table.confirmationEmail} = 'pending'`),
+    check("hireuo_application_submissions_confirmation_valid", sql`${table.confirmationEmail} IN ('pending', 'sent', 'failed', 'off')`),
+  ],
+);
+/** The exact files sent with an application. */
+export const applicationDocuments = pgTable(
+  "hireuo_application_documents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    applicationId: uuid("application_id").notNull().references(() => applications.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id").notNull().references(() => candidateDocuments.id),
+    purpose: text("purpose").$type<DocumentPurpose>().notNull(),
+    label: text("label").notNull(),
+    questionKey: text("question_key"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_application_documents_application_idx").on(table.applicationId),
+    index("hireuo_application_documents_document_idx").on(table.documentId),
+    check("hireuo_application_documents_purpose_valid", sql`${table.purpose} IN ('resume', 'cover_letter', 'requested', 'answer')`),
+  ],
+);
+/** Sending an application on to the employer, with its retries. Jobs handled only on Hireuo have no row. */
+export const applicationDeliveries = pgTable(
+  "hireuo_application_deliveries",
+  {
+    applicationId: uuid("application_id").primaryKey().references(() => applications.id, { onDelete: "cascade" }),
+    channel: text("channel").$type<DeliveryChannel>().notNull(),
+    integrationId: uuid("integration_id").references(() => employerIntegrations.id, { onDelete: "set null" }),
+    target: jsonb("target").$type<DeliveryTarget>().notNull(),
+    status: text("status").$type<DeliveryStatus>().notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    externalId: text("external_id"),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("hireuo_application_deliveries_due_idx").on(table.nextAttemptAt).where(sql`${table.status} IN ('pending', 'sending')`),
+    index("hireuo_application_deliveries_status_idx").on(table.status, table.updatedAt),
+    check("hireuo_application_deliveries_channel_valid", sql`${table.channel} IN ('greenhouse', 'lever', 'webhook', 'email')`),
+    check("hireuo_application_deliveries_status_valid", sql`${table.status} IN ('pending', 'sending', 'delivered', 'failed')`),
+  ],
+);
+
+export type DocumentRule = "off" | "optional" | "required";
+export type RequestedDocument = { id: string; label: string; required: boolean };
+export type IntegrationProvider = "greenhouse" | "lever" | "webhook";
+export type DocumentPurpose = "resume" | "cover_letter" | "requested" | "answer";
+export type DeliveryChannel = IntegrationProvider | "email";
+export type DeliveryStatus = "pending" | "sending" | "delivered" | "failed";
+/**
+ * Where one application goes. Never holds a key or password. `only` means the employer has no
+ * workspace on Hireuo, so this delivery is the one way they get it.
+ */
+export type DeliveryTarget = { only?: boolean; board?: string; region?: "global" | "eu"; postingId?: string; email?: string };
+/** One answer. `values` are what the employer's system expects, `text` is what a person reads. */
+export type SubmittedAnswer = { key: string; question: string; type: string; values: string[]; text: string };

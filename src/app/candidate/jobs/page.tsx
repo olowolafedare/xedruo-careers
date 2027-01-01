@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 import { BriefcaseBusiness, MapPin } from "lucide-react";
 
 import { requireUser } from "@/src/lib/auth/require-user";
 import { VerifiedBadge } from "@/src/components/shared/verified-badge";
 import { getVerifiedCompanyIds, jobBadgeCompanyId } from "@/src/lib/badges/store";
+import { getOnHireuoCondition } from "@/src/lib/applications/route";
 import { getDb } from "@/src/lib/db";
+import { isOpenJob } from "@/src/lib/seo/job-pages";
 import {
   applications,
   candidateProfiles,
@@ -99,6 +101,7 @@ export default async function CandidateJobsPage({
   const workplace = workplaceTypes.includes(params.workplace as (typeof workplaceTypes)[number]) ? params.workplace! : "";
   const experience = experienceLevels.includes(params.experience as (typeof experienceLevels)[number]) ? params.experience! : "";
   const requestedCategoryId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.category ?? "") ? params.category! : "";
+  const applyHere = params.apply === "hireuo";
   const salaryMin = /^\d+$/.test(params.salaryMin ?? "") ? Number(params.salaryMin) : undefined;
   const salaryMax = /^\d+$/.test(params.salaryMax ?? "") ? Number(params.salaryMax) : undefined;
   const requestedPage = Number(pageParam);
@@ -130,7 +133,9 @@ export default async function CandidateJobsPage({
     redirect("/recruiter/dashboard");
   }
 
-  const conditions = [eq(jobs.status, "published"), or(isNull(jobs.expiresAt), gt(jobs.expiresAt, new Date()))];
+  const onHireuo = await getOnHireuoCondition();
+  const conditions = [isOpenJob()];
+  if (applyHere) conditions.push(onHireuo);
   if (query) {
     conditions.push(or(
       ilike(jobs.title, `%${escapeLike(query)}%`),
@@ -181,7 +186,7 @@ export default async function CandidateJobsPage({
       .map(({ id }) => id);
   }
 
-  const pageQuery = db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, requirements: jobs.requirements, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, badgeCompanyId: jobBadgeCompanyId, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, sourceProvider: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceProvider'`, providerId: jobs.providerId })
+  const pageQuery = db.select({ id: jobs.id, slug: jobs.slug, title: jobs.title, description: jobs.description, requirements: jobs.requirements, location: jobs.location, employmentType: jobs.employmentType, workplaceType: jobs.workplaceType, experienceLevel: jobs.experienceLevel, salaryMin: jobs.salaryMin, salaryMax: jobs.salaryMax, salaryCurrency: jobs.salaryCurrency, createdAt: jobs.createdAt, companyName: sql<string>`COALESCE(${jobs.companyName}, ${companies.name})`, badgeCompanyId: jobBadgeCompanyId, sourceCountry: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceCountry'`, sourceProvider: sql<string | null>`${jobProviderMappings.rawPayload}->>'sourceProvider'`, providerId: jobs.providerId, onHireuo })
     .from(jobs).leftJoin(companies, eq(jobs.companyId, companies.id)).leftJoin(jobProviderMappings, and(eq(jobProviderMappings.providerId, jobs.providerId), eq(jobProviderMappings.externalJobId, jobs.externalJobId)));
   const results = rankedIds
     ? rankedIds.length ? await pageQuery.where(inArray(jobs.id, rankedIds)) : []
@@ -213,7 +218,7 @@ export default async function CandidateJobsPage({
   const applicationByJob = new Map(applicationsForPage.map(({ jobId, status }) => [jobId, status]));
   const queryString = (nextPage: number) => {
     const next = new URLSearchParams();
-    for (const [key, value] of Object.entries({ q: query, location, type, workplace, experience, category: categoryId, salaryMin: params.salaryMin ?? "", salaryMax: params.salaryMax ?? "", sort })) {
+    for (const [key, value] of Object.entries({ q: query, location, type, workplace, experience, category: categoryId, salaryMin: params.salaryMin ?? "", salaryMax: params.salaryMax ?? "", apply: applyHere ? "hireuo" : "", sort })) {
       if (value) next.set(key, value);
     }
     next.set("page", String(nextPage));
@@ -230,8 +235,8 @@ export default async function CandidateJobsPage({
       </header>
 
       <JobSearchForm
-        key={JSON.stringify([query, location, workplace, categoryId, type, experience, sort])}
-        values={{ q: query, location, workplace, category: categoryId, type, experience, sort }}
+        key={JSON.stringify([query, location, workplace, categoryId, type, experience, sort, applyHere])}
+        values={{ q: query, location, workplace, category: categoryId, type, experience, sort, applyHere }}
         categories={categories}
         workplaceTypes={workplaceTypes.map((value) => ({ value, label: formatWorkplaceType(value) }))}
         employmentTypes={employmentTypes.map((value) => ({ value, label: formatEmploymentType(value) }))}
@@ -272,6 +277,7 @@ export default async function CandidateJobsPage({
                     <p className="mt-4 line-clamp-2 text-sm leading-6 text-[#475569]">{job.description}</p>
                     <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-[#94A3B8]">
                       <span className="inline-flex items-center gap-1"><MapPin size={13} />{formatJobLocation({ location: job.location, workplace_type: job.workplaceType })}</span>
+                      {job.onHireuo && <span className="font-bold text-[#1746D1]">Apply on Hireuo</span>}
                       <span>{formatEmploymentType(job.employmentType)}</span>
                       <span>{formatWorkplaceType(job.workplaceType)}</span>
                       {job.experienceLevel && <span>{job.experienceLevel} level</span>}
@@ -291,7 +297,7 @@ export default async function CandidateJobsPage({
                       </Link>
                     ) : (
                       <Link href={detailHref} className="rounded-xl bg-[#1746D1] px-4 py-2.5 text-center text-sm font-bold text-white shadow-xs transition hover:bg-[#1237a8]">
-                        View and apply
+                        {job.onHireuo ? "View and apply" : "View job"}
                       </Link>
                     ))}
                     {candidateProfile[0]?.onboardingCompleted && <SaveButton jobId={job.id} initiallySaved={savedIds.has(job.id)} returnTo={detailHref} compact />}

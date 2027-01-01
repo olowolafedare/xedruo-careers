@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { getDb } from "@/src/lib/db";
 import {
   applicationStatusHistory,
@@ -57,7 +57,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
     const companyIds = await getManagedCompanyIds(current.account.id);
     if (!companyIds.length) return NextResponse.json({ interviews: [], candidates: [] });
     const [rows, candidates] = await Promise.all([
-      base().where(inArray(jobs.companyId, companyIds)).orderBy(asc(interviews.startsAt)).limit(200),
+      base().where(and(inArray(jobs.companyId, companyIds), isNull(jobs.providerId))).orderBy(asc(interviews.startsAt)).limit(200),
       db.select({
         applicationId: applications.id,
         jobTitle: jobs.title,
@@ -66,7 +66,7 @@ export const GET = withCentralAuthErrors(async function GET(request: NextRequest
       }).from(applications)
         .innerJoin(jobs, eq(applications.jobId, jobs.id))
         .leftJoin(candidateProfiles, eq(applications.candidateAccountId, candidateProfiles.accountId))
-        .where(and(inArray(jobs.companyId, companyIds), notInArray(applications.status, ["rejected", "withdrawn", "hired"])))
+        .where(and(inArray(jobs.companyId, companyIds), isNull(jobs.providerId), notInArray(applications.status, ["rejected", "withdrawn", "hired"])))
         .limit(500),
     ]);
     return NextResponse.json({ interviews: rows, candidates });
@@ -111,7 +111,7 @@ export const POST = withCentralAuthErrors(async function POST(request: NextReque
     }).from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
       .innerJoin(companies, eq(jobs.companyId, companies.id))
-      .where(eq(applications.id, applicationId))
+      .where(and(eq(applications.id, applicationId), isNull(jobs.providerId)))
       .limit(1);
     if (!application) return NextResponse.json({ error: "Application not found." }, { status: 404 });
 

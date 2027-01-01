@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, desc, eq, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 
 import { getDb } from "@/src/lib/db";
 import {
@@ -23,6 +23,7 @@ import {
   recruiterProfiles,
 } from "@/src/lib/db/schema";
 import { getVerifiedAccountIds } from "@/src/lib/badges/store";
+import { getApplicationSummary } from "@/src/lib/applications/summary";
 import { requireApiUser } from "@/src/lib/auth/require-api-user";
 import { CentralAuthError } from "@/src/lib/auth/central-auth";
 import { withCentralAuthErrors } from "@/src/lib/auth/central-auth-response";
@@ -71,6 +72,8 @@ export const GET = withCentralAuthErrors(async function GET(
 
  
     let candidateAccess = false;
+    // The company the recruiter is looking on behalf of. They only see what was sent to it.
+    let viewingCompanyId = "";
 
     if (applicationId) {
 
@@ -87,7 +90,7 @@ export const GET = withCentralAuthErrors(async function GET(
         })
         .from(applications)
         .innerJoin(jobs, eq(applications.jobId, jobs.id))
-        .where(and(eq(applications.id, applicationId), eq(applications.candidateAccountId, candidateId)))
+        .where(and(eq(applications.id, applicationId), eq(applications.candidateAccountId, candidateId), isNull(jobs.providerId)))
         .limit(1);
 
       if (!application) {
@@ -120,6 +123,7 @@ export const GET = withCentralAuthErrors(async function GET(
       }
 
       candidateAccess = true;
+      viewingCompanyId = application.companyId;
     } else {
 
       const [membership] = await db
@@ -148,6 +152,7 @@ export const GET = withCentralAuthErrors(async function GET(
           and(
             eq(applications.candidateAccountId, candidateId),
             eq(jobs.companyId, membership.companyId),
+            isNull(jobs.providerId),
           ),
         )
         .limit(1);
@@ -160,6 +165,7 @@ export const GET = withCentralAuthErrors(async function GET(
       }
 
       candidateAccess = true;
+      viewingCompanyId = membership.companyId;
     }
 
     if (!candidateAccess) {
@@ -188,23 +194,12 @@ export const GET = withCentralAuthErrors(async function GET(
     const documents = await db
       .select()
       .from(candidateDocuments)
-      .where(eq(candidateDocuments.accountId, candidateId))
+      // ID documents and files made for other employers stay private.
+      .where(and(
+        eq(candidateDocuments.accountId, candidateId),
+        inArray(candidateDocuments.documentType, ["resume", "certificate"]),
+      ))
       .orderBy(desc(candidateDocuments.createdAt));
-
-    let membership: { companyId: string } | null = null;
-    if (!applicationId) {
-      const [m] = await db
-        .select({ companyId: companyMemberships.companyId })
-        .from(companyMemberships)
-        .where(
-          and(
-            eq(companyMemberships.accountId, auth.account.id),
-            eq(companyMemberships.status, "active"),
-          ),
-        )
-        .limit(1);
-      membership = m;
-    }
 
     const candidateApplications = await db
       .select({
@@ -226,7 +221,8 @@ export const GET = withCentralAuthErrors(async function GET(
       .where(
         and(
           eq(applications.candidateAccountId, candidateId),
-          membership ? eq(jobs.companyId, membership.companyId) : undefined,
+          eq(jobs.companyId, viewingCompanyId),
+          isNull(jobs.providerId),
         ),
       )
       .orderBy(desc(applications.submittedAt));
@@ -276,20 +272,33 @@ export const GET = withCentralAuthErrors(async function GET(
       }));
 
 
-      const applicationDocuments = await db
-        .select()
-        .from(candidateDocuments)
-        .where(
-          and(
-            eq(candidateDocuments.accountId, candidateId),
-            eq(candidateDocuments.documentType, "resume"),
-          ),
-        )
-        .orderBy(desc(candidateDocuments.createdAt))
-        .limit(5);
+      const summary = await getApplicationSummary(applicationId);
+      // Applications from before the form on Hireuo have no files of their own, so the latest CVs are shown.
+      const applicationDocuments = summary.submission
+        ? summary.documents.map(({ name, type, ...document }) => ({ ...document, originalName: name, documentType: type }))
+        : await db
+            .select({ id: candidateDocuments.id, originalName: candidateDocuments.originalName, documentType: candidateDocuments.documentType, mimeType: candidateDocuments.mimeType, sizeBytes: candidateDocuments.sizeBytes, createdAt: candidateDocuments.createdAt })
+            .from(candidateDocuments)
+            .where(and(eq(candidateDocuments.accountId, candidateId), eq(candidateDocuments.documentType, "resume")))
+            .orderBy(desc(candidateDocuments.createdAt))
+            .limit(5);
+      // Kept as sent, so changing a job's questions later does not lose an answer.
+      const sentAnswers = summary.submission?.answers.filter(({ type }) => type !== "file").map(({ key, question, type, text }) => ({
+        id: key, questionId: key, answer: text, question, questionType: type, options: null, isRequired: false,
+      }));
 
       applicationSpecificData = {
-        answers,
+        answers: sentAnswers ?? answers,
+        contact: summary.submission && {
+          reference: summary.submission.reference,
+          fullName: summary.submission.fullName,
+          email: summary.submission.email,
+          phone: summary.submission.phone,
+          location: summary.submission.location,
+          linkedinUrl: summary.submission.linkedinUrl,
+          portfolioUrl: summary.submission.portfolioUrl,
+        },
+        delivery: summary.delivery,
         statusHistory,
         applicationDocuments,
       };

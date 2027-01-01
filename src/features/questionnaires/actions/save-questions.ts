@@ -6,6 +6,7 @@ import { requireRecruiter } from "@/src/app/recruiter/_lib/context";
 import { getDb } from "@/src/lib/db";
 import { jobQuestions, jobs } from "@/src/lib/db/schema";
 import { questionnaireSchema } from "../schemas/question-schema";
+import { isOwnJob } from "@/src/app/recruiter/_lib/own-jobs";
 
 export async function saveQuestions(input: unknown) {
   const parsed = questionnaireSchema.safeParse(input);
@@ -24,7 +25,7 @@ export async function saveQuestions(input: unknown) {
   const [job] = await db
     .select({ id: jobs.id })
     .from(jobs)
-    .where(and(eq(jobs.id, jobId), eq(jobs.companyId, company.id)))
+    .where(and(eq(jobs.id, jobId), isOwnJob(company.id)))
     .limit(1);
 
   if (!job) {

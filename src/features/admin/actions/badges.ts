@@ -223,6 +223,15 @@ export async function saveJobSettings(_: ActionResult, form: FormData) {
   });
 }
 
+export async function saveApplicationLinks(_: ActionResult, form: FormData) {
+  return runStaffAction("settings.manage", async ({ accountId, log }) => {
+    const advertLink = form.get("advertLink") === "on";
+    await saveSiteSetting("applications", { advertLink }, accountId);
+    await log("settings.applications", "settings", "applications", { advertLink });
+    return "Applications setting saved";
+  });
+}
+
 export async function saveAnnouncement(_: ActionResult, form: FormData) {
   return runStaffAction("settings.manage", async ({ accountId, log }) => {
     const enabled = form.get("enabled") === "on";

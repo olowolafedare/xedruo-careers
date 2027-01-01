@@ -20,6 +20,7 @@ export const staffRoleDescriptions: Record<StaffRole, string> = {
 const access = {
   "companies.review": ["super_admin", "admin", "moderator"],
   "companies.edit": ["super_admin", "admin"],
+  "applications.manage": ["super_admin", "admin"],
   "jobs.review": ["super_admin", "admin", "moderator"],
   "users.manage": ["super_admin", "admin"],
   "badges.manage": ["super_admin", "admin"],

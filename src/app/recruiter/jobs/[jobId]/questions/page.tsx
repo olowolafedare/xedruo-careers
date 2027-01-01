@@ -4,7 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { eq, asc, and } from "drizzle-orm";
 
 import { getDb } from "@/src/lib/db";
-import { jobs, jobQuestions } from "@/src/lib/db/schema";
+import { employerIntegrations, jobApplicationSettings, jobs, jobQuestions } from "@/src/lib/db/schema";
+import { orIfMissing } from "@/src/lib/db/missing-table";
+import { ApplicationSettingsForm } from "@/src/features/applications/application-settings-form";
 import { QuestionnaireEditor } from "@/src/features/questionnaires/components/questionnaire-editor";
 import type {
   QuestionnaireOption,
@@ -12,6 +14,7 @@ import type {
   QuestionType,
 } from "@/src/features/questionnaires/types";
 import { requireRecruiter } from "../../../_lib/context";
+import { isOwnJob } from "@/src/app/recruiter/_lib/own-jobs";
 
 export default async function JobQuestionsPage({
   params,
@@ -33,7 +36,7 @@ export default async function JobQuestionsPage({
       title: jobs.title,
     })
     .from(jobs)
-    .where(and(eq(jobs.id, jobId), eq(jobs.companyId, company.id)))
+    .where(and(eq(jobs.id, jobId), isOwnJob(company.id)))
     .limit(1);
 
   if (!job) notFound();
@@ -62,6 +65,11 @@ export default async function JobQuestionsPage({
       : []) as QuestionnaireOption[],
   }));
 
+  const [[settings], [system]] = await Promise.all([
+    orIfMissing(db.select().from(jobApplicationSettings).where(eq(jobApplicationSettings.jobId, job.id)).limit(1), []),
+    orIfMissing(db.select({ provider: employerIntegrations.provider }).from(employerIntegrations).where(eq(employerIntegrations.companyId, company.id)).limit(1), []),
+  ]);
+
   return (
     <div className="space-y-6">
       <Link
@@ -71,6 +79,21 @@ export default async function JobQuestionsPage({
         <ArrowLeft size={16} />
         Back to assessments
       </Link>
+
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-8">
+        <h2 className="text-lg font-bold text-[#0B1B3D]">Documents applicants send</h2>
+        <p className="mb-5 mt-1 text-sm text-[#64748B]">For {job.title}</p>
+        <ApplicationSettingsForm
+          jobId={job.id}
+          start={{
+            resume: settings?.resumeRule ?? "required",
+            coverLetter: settings?.coverLetterRule ?? "optional",
+            documents: settings?.documents ?? [],
+            postingId: settings?.externalPostingId ?? "",
+          }}
+          systemName={system?.provider === "greenhouse" ? "Greenhouse" : system?.provider === "lever" ? "Lever" : null}
+        />
+      </section>
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-8">
         <p className="mb-5 text-sm font-bold text-[#0B1B3D]">{job.title}</p>
